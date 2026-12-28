@@ -46,7 +46,7 @@ export function buildBackup({ folders, tabs, appVersion = '1.0.0', exportedAt = 
     app: {
       name: 'CofreTabs',
       version: cleanText(appVersion, 32) || '1.0.0',
-      studio: 'Mad Wolf Studios',
+      studio: 'MadalinWolf',
     },
     exportedAt,
     counts: {

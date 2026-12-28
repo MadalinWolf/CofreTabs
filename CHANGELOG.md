@@ -8,6 +8,38 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 No changes yet.
 
+## [1.2.0] — 28 December 2026
+
+### Added
+
+- **Blush and Obsidian themes**: two new selectable palettes for the library and
+  injected panel, with shared design tokens, accessible contrast, rounded Blush
+  surfaces and monochrome Obsidian styling.
+- **Live theme synchronization**: an open panel follows library theme changes
+  immediately through local extension messaging.
+- **Palette preview**: the library selector shows the active theme's four core
+  colors.
+- **CofreTabs website page**: a themed static page prepared for
+  `https://madwolfstudios.com/cofretabs`, with Dark, Light, Blush and Obsidian
+  choices in the header next to the navigation.
+- **Early theme bootstrap**: saved preferences apply before first paint to reduce
+  wrong-theme flashes.
+
+### Changed
+
+- Branding standardized to **MadalinWolf** across source, documentation, release
+  copy and website pages.
+- Website links were removed from the in-app library and privacy navigation;
+  the app links only to its local privacy page and GitHub repository.
+- Download links now target the v1.2.0 release while v1.1.0 and v1.0.0 remain
+  available as previous releases.
+- Website metadata and package authorship now identify MadalinWolf.
+
+### Security
+
+- No permissions, remote resources, analytics or telemetry were added. Theme
+  selection writes only the existing localStorage key and vault metadata.
+
 ## [1.1.0] — 25 October 2026
 
 ### Added
@@ -41,8 +73,8 @@ No changes yet.
 
 ### Changed
 
-- Branding text now reads **MADWOLFSTUDIOS** (was "MAD WOLF STUDIOS") in the
-  library footer and privacy page.
+- Branding text standardized to **MADALINWOLF** in the library footer and
+  privacy page.
 - The GitHub profile link was removed from the fullscreen library interface.
 - Backup format (still schema 1) now round-trips the `favorite` flag and folder
   `type` (`site` / `custom`); older backups import cleanly with defaults.
@@ -100,6 +132,7 @@ No changes yet.
 - Not published to GitHub or the Chrome Web Store; website not deployed.
 - Donation URL not configured (`TODO: ADD DONATION LINK`).
 
-[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MadalinWolf/CofreTabs/compare/49958da6d0c971ea819c034650cf3a5d2caebfde...v1.1.0
 [1.0.0]: https://github.com/MadalinWolf/CofreTabs/tree/49958da6d0c971ea819c034650cf3a5d2caebfde

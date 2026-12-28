@@ -1,0 +1,37 @@
+[
+  {
+    "phase": "first launch",
+    "root": "obsidian",
+    "local": "obsidian",
+    "meta": "obsidian",
+    "colorScheme": "dark"
+  },
+  {
+    "phase": "existing light selected",
+    "root": "light",
+    "local": "light",
+    "meta": "light",
+    "colorScheme": "light"
+  },
+  {
+    "phase": "after restart",
+    "root": "light",
+    "local": "light",
+    "meta": "light",
+    "colorScheme": "light"
+  },
+  {
+    "phase": "Blush after restart",
+    "root": "blush",
+    "local": "blush",
+    "meta": "blush",
+    "colorScheme": "light"
+  },
+  {
+    "phase": "Obsidian after restart",
+    "root": "obsidian",
+    "local": "obsidian",
+    "meta": "obsidian",
+    "colorScheme": "dark"
+  }
+]

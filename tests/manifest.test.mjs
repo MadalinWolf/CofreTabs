@@ -40,7 +40,7 @@ test('manifest is a minimal Manifest V3 extension', () => {
   assert.equal(manifest.background.service_worker, 'src/background/service-worker.js');
   assert.ok(manifest.content_security_policy.extension_pages);
   assert.doesNotMatch(manifest.content_security_policy.extension_pages, /unsafe-(?:inline|eval)/);
-  assert.equal(manifest.homepage_url, 'https://madwolfstudios.com/');
+  assert.equal(manifest.homepage_url, 'https://madwolfstudios.com/cofretabs');
 });
 
 test('all manifest resources exist and icons have the declared dimensions', async () => {
@@ -130,6 +130,8 @@ test('packaging produces a verified, reproducible release ZIP', async (t) => {
     'src/library/privacy.html',
     'src/styles/panel.css',
     'src/styles/library.css',
+    'src/styles/themes.css',
+    'src/lib/theme-bootstrap.js',
     'assets/icons/icon16.png',
     'assets/icons/icon128.png',
   ]) {

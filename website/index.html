@@ -6,10 +6,12 @@
   <title>CofreTabs — Your tabs. Your vault. Your device.</title>
   <meta name="description" content="CofreTabs is a local-only, retro terminal tab vault for Chromium browsers. Save, search, organize and restore tabs with no accounts, no cloud and no tracking.">
   <meta name="theme-color" content="#080b08">
+  <meta name="color-scheme" content="dark">
   <meta property="og:title" content="CofreTabs — Your tabs. Your vault. Your device.">
   <meta property="og:description" content="A local-only tab vault with a retro terminal soul. No accounts. No cloud. No tracking.">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,13 +23,25 @@
         <img src="assets/icon128.png" width="32" height="32" alt="">
         <span>COFRETABS</span>
       </a>
-      <nav aria-label="Primary">
-        <a href="#features">Features</a>
-        <a href="#how">How it works</a>
-        <a href="#privacy">Privacy</a>
-        <a href="#install">Install</a>
-        <a class="nav-github" href="https://github.com/MadalinWolf" rel="noopener">GitHub</a>
-      </nav>
+      <div class="header-actions">
+        <label class="site-theme-picker">
+          <span class="sr-only">Website theme</span>
+          <select id="site-theme" aria-label="Website theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="blush">Blush</option>
+            <option value="obsidian">Obsidian</option>
+          </select>
+        </label>
+        <nav aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#privacy">Privacy</a>
+          <a href="cofretabs.html">CofreTabs page</a>
+          <a href="#install">Install</a>
+          <a class="nav-github" href="https://github.com/MadalinWolf" rel="noopener">GitHub</a>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -35,15 +49,15 @@
     <section class="hero" id="top">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="prompt" aria-hidden="true">madwolf@studio:~$ <span class="cursor">_</span></p>
-          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V1.1.0</p>
+          <p class="prompt" aria-hidden="true">madalinwolf@studio:~$ <span class="cursor">_</span></p>
+          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V1.2.0</p>
           <h1>Your tabs.<br>Your vault.<br><span class="accent">Your device.</span></h1>
           <p class="lede">CofreTabs turns the tab you are reading into a permanent, searchable entry in a private vault. No account. No sync. No cloud. Just the pages you chose to keep, on the machine you chose to keep them on.</p>
           <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">Download v1.1.0</a>
+            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">Download v1.2.0</a>
             <a class="button" href="#install">Install from source</a>
           </div>
-          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v1.1.0 published on GitHub Releases. Not on the Chrome Web Store.</p>
+          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v1.2.0 published on GitHub Releases. Not on the Chrome Web Store.</p>
         </div>
 
         <div class="terminal-card" aria-label="CofreTabs panel preview">
@@ -190,12 +204,13 @@
           <h2>Load it yourself.</h2>
           <p class="section-lede">There is no store listing yet. The install path today is an unpacked build — either grab the zip from the GitHub Release or build from source.</p>
           <ol class="install-steps">
-            <li>Download <code>CofreTabs-v1.1.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
+            <li>Download <code>CofreTabs-v1.2.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
             <li>Open <code>chrome://extensions</code>.</li>
             <li>Enable <strong>Developer mode</strong>.</li>
-            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v1.1.0/</code> folder (or <code>dist/</code> from a source build).</li>
+            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v1.2.0/</code> folder (or <code>dist/</code> from a source build).</li>
           </ol>
           <p class="faint">Chrome 102+, Edge, Brave, Vivaldi or Opera. Only http(s) pages can be saved.</p>
+          <p class="faint">Older builds stay available: <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0" rel="noopener">v1.0.0</a></p>
         </div>
         <div class="code-card">
           <div class="code-card-head">terminal // building from source</div>
@@ -203,7 +218,7 @@
 <span class="dim">$</span> cd CofreTabs
 <span class="dim">$</span> npm install
 <span class="dim">$</span> npm run build
-<span class="accent">Built CofreTabs v1.1.0 → dist/</span></code></pre>
+<span class="accent">Built CofreTabs v1.2.0 → dist/</span></code></pre>
         </div>
       </div>
     </section>
@@ -211,14 +226,14 @@
     <section class="section status-section">
       <div class="wrap">
         <p class="section-kicker">// 05 — RELEASE STATUS</p>
-        <h2>v1.1.0 is live on GitHub.</h2>
-        <p class="section-lede">CofreTabs v1.1.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and this site remains a static package the owner can deploy to madwolfstudios.com.</p>
+        <h2>v1.2.0 is live on GitHub.</h2>
+        <p class="section-lede">CofreTabs v1.2.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and the public CofreTabs page is live at madwolfstudios.com/cofretabs.</p>
         <dl class="status-table">
-          <div><dt>Source + tests</dt><dd class="ok">98/98 passing</dd></div>
-          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0 published</a></dd></div>
-          <div><dt>Package</dt><dd class="ok">CofreTabs-v1.1.0.zip (sha256 recorded)</dd></div>
+          <div><dt>Source + tests</dt><dd class="ok">110/110 passing</dd></div>
+          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0 published</a></dd></div>
+          <div><dt>Package</dt><dd class="ok">CofreTabs-v1.2.0.zip (sha256 recorded)</dd></div>
           <div><dt>Chrome Web Store</dt><dd class="warn">Not submitted</dd></div>
-          <div><dt>Website</dt><dd class="warn">Not deployed</dd></div>
+          <div><dt>Website</dt><dd class="ok"><a href="https://madwolfstudios.com/cofretabs" rel="noopener">madwolfstudios.com/cofretabs</a></dd></div>
           <div><dt>Donation link</dt><dd class="ok"><a href="https://github.com/sponsors/MadalinWolf" rel="noopener">GitHub Sponsors — pay what you want</a></dd></div>
         </dl>
       </div>
@@ -230,23 +245,24 @@
       <div>
         <p class="footer-brand">COFRETABS</p>
         <p class="faint">Your tabs. Your vault. Your device.</p>
-        <p class="faint">MIT © 2026 Mad Wolf Studios.</p>
+        <p class="faint">MIT © 2026 MadalinWolf.</p>
       </div>
       <div>
         <p class="footer-head">Project</p>
         <a href="https://github.com/MadalinWolf/CofreTabs" rel="noopener">GitHub</a>
-        <a href="https://madwolfstudios.com/" rel="noopener">Mad Wolf Studios</a>
+        <a href="https://madwolfstudios.com/" rel="noopener">MadalinWolf</a>
+        <a href="cofretabs.html">CofreTabs page</a>
         <a href="privacy.html">Privacy</a>
       </div>
       <div>
         <p class="footer-head">Support</p>
-        <a href="https://madwolfstudios.com/" rel="noopener">Contact the studio</a>
+        <a href="https://madwolfstudios.com/" rel="noopener">Contact MadalinWolf</a>
         <a href="#install">Install guide</a>
         <a href="https://github.com/sponsors/MadalinWolf" rel="noopener">Donate — pay what you want</a>
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p><span class="dim">madwolf@studio:~$</span> echo "thanks for reading" <span class="cursor">_</span></p>
+      <p><span class="dim">madalinwolf@studio:~$</span> echo "thanks for reading" <span class="cursor">_</span></p>
     </div>
   </footer>
 </body>

@@ -10,7 +10,7 @@ page and downloaded through the browser; nothing is uploaded.
   "app": {
     "name": "CofreTabs",
     "version": "1.0.0",
-    "studio": "Mad Wolf Studios"
+    "studio": "MadalinWolf"
   },
   "exportedAt": "2026-10-23T12:00:00.000Z",
   "counts": {

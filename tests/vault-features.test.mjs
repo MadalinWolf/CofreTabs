@@ -232,3 +232,25 @@ test('backup export and import preserve favorites and custom folders', async () 
   await vault.close();
   await fresh.close();
 });
+
+test('theme metadata survives reopening the vault without changing saved tabs', async () => {
+  const { vault, factory, dbName } = await freshVault();
+  const { entry } = await vault.saveTab({ url: 'https://example.com/theme', title: 'Theme fixture', note: 'Keep this data' });
+  await vault.toggleFavorite(entry.id, true);
+  const beforeThemeChanges = await vault.getTab(entry.id);
+  await vault.setMeta('theme', 'blush');
+  await vault.close();
+
+  const reopened = new Vault({ indexedDB: factory, dbName });
+  await reopened.init();
+  assert.equal(await reopened.getMeta('theme'), 'blush');
+  assert.deepEqual(await reopened.getTab(entry.id), beforeThemeChanges);
+
+  await reopened.setMeta('theme', 'obsidian');
+  await reopened.close();
+  const restarted = new Vault({ indexedDB: factory, dbName });
+  await restarted.init();
+  assert.equal(await restarted.getMeta('theme'), 'obsidian');
+  assert.deepEqual(await restarted.getTab(entry.id), beforeThemeChanges);
+  await restarted.close();
+});

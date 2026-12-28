@@ -58,7 +58,7 @@ local-only, privacy-first architecture unchanged.
 
 ## Branding & documentation
 
-- MADWOLFSTUDIOS branding across the library, library footer, and privacy page.
+- MADALINWOLF branding across the library, library footer, and privacy page.
 - The GitHub profile link was removed from the library footer (it remains on the
   privacy page as the functional issue-tracker contact).
 - README, CHANGELOG, and privacy documentation updated for all new features.

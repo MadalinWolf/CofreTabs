@@ -79,4 +79,4 @@ release is hosted publicly.
 
 ## License
 
-MIT © 2026 Mad Wolf Studios.
+MIT © 2026 MadalinWolf.

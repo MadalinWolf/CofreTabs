@@ -1,0 +1,35 @@
+{
+  "initialPanelTheme": "obsidian",
+  "initialDiagnostics": {
+    "rootTheme": "obsidian",
+    "tileBg": "rgb(28, 28, 28)",
+    "saveBg": "rgb(245, 245, 245)",
+    "rootTileVar": "#1c1c1c",
+    "rootPrimaryVar": "#f5f5f5"
+  },
+  "liveLibraryPanelTheme": "blush",
+  "panelDiagnostics": {
+    "rootTheme": "blush",
+    "rootTileVar": "rgba(255, 249, 252, 0.94)",
+    "rootPrimaryVar": "#a92f64",
+    "tileBg": "rgba(255, 249, 252, 0.94)",
+    "tileOpacity": "1",
+    "tileFilter": "none",
+    "tileBlend": "normal",
+    "scanline": "transparent",
+    "primaryBg": "#a92f64",
+    "saveBg": "rgb(169, 47, 100)",
+    "saveColor": "rgb(255, 252, 253)",
+    "saveDisabled": false,
+    "forcedColors": false,
+    "bodyBg": "rgb(246, 243, 239)"
+  },
+  "liveLibraryPanelThemeBack": "obsidian",
+  "libraryFunctionChecks": "search, favorite toggle, and edit/save passed against real IndexedDB",
+  "extensionResourceRequests": [],
+  "unexpectedRemoteRequests": [],
+  "extensionPermissions": [
+    "activeTab",
+    "scripting"
+  ]
+}

@@ -241,6 +241,26 @@ async function handleOpenLibrary(payload) {
   return { opened: true };
 }
 
+async function handleThemeChanged(rawTheme) {
+  const theme = normalizeTheme(rawTheme);
+  if (!theme) throw new VaultError('INVALID_THEME', 'Choose a supported CofreTabs theme.');
+
+  const vault = getVault();
+  await vault.init();
+  await vault.setMeta(THEME_META_KEY, theme);
+
+  // tabs.query does not require an additional permission when only ids are
+  // used. Tabs without an injected panel simply reject and are ignored.
+  const tabs = await chrome.tabs.query({});
+  await Promise.all(
+    tabs.map((tab) => {
+      if (typeof tab.id !== 'number') return Promise.resolve();
+      return chrome.tabs.sendMessage(tab.id, { type: MSG.THEME_CHANGED, theme }).catch(() => {});
+    }),
+  );
+  return { theme };
+}
+
 async function routeMessage(message, sender) {
   if (!sender || sender.id !== chrome.runtime.id) return null;
 
@@ -288,6 +308,9 @@ async function routeMessage(message, sender) {
     case MSG.REFRESH_BADGE:
       await refreshBadge();
       return { refreshed: true };
+
+    case MSG.THEME_CHANGED:
+      return handleThemeChanged(message.theme);
 
     default:
       return null;

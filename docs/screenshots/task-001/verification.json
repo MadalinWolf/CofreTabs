@@ -1,0 +1,45 @@
+{
+  "browser": "Chrome/159.0.8154.113",
+  "library": {
+    "blush": {
+      "theme": "blush",
+      "stored": "blush",
+      "colorScheme": "light",
+      "accent": "#a92f64",
+      "font": "\"Avenir Next\", \"Segoe UI\", \"Trebuchet MS\", system-ui, sans-serif"
+    },
+    "obsidian": {
+      "theme": "obsidian",
+      "stored": "obsidian",
+      "colorScheme": "dark",
+      "accent": "#f5f5f5",
+      "font": "\"Segoe UI\", system-ui, -apple-system, sans-serif"
+    }
+  },
+  "panel": {
+    "blush": {
+      "theme": "blush",
+      "accent": "#a92f64",
+      "font": "\"Avenir Next\", \"Segoe UI\", \"Trebuchet MS\", system-ui, sans-serif",
+      "tiles": 6
+    },
+    "obsidian": {
+      "theme": "obsidian",
+      "accent": "#f5f5f5",
+      "font": "\"Segoe UI\", system-ui, -apple-system, sans-serif",
+      "tiles": 6
+    }
+  },
+  "checks": [
+    {
+      "state": "Blush folders",
+      "cards": 8,
+      "radius": "18px"
+    },
+    {
+      "state": "Obsidian folders",
+      "cards": 8,
+      "radius": "8px"
+    }
+  ]
+}

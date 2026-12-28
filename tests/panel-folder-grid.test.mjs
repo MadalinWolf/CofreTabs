@@ -351,15 +351,27 @@ test('a second outside click after close does not throw and listeners stay clean
   panel.close();
 });
 
-test('the theme from the snapshot is applied to the panel root', async () => {
-  const lightInit = { ...buildInitData(2), theme: 'light' };
-  const panel = createPanel({ initData: lightInit });
-  await waitFor(() => panel.shadow?.querySelector('.ct-panel'));
-  assert.equal(panel.shadow.querySelector('.ct-panel').getAttribute('data-theme'), 'light');
-  panel.close();
+test('every theme from the snapshot is applied to the panel root', async () => {
+  for (const theme of ['light', 'blush', 'obsidian', 'dark']) {
+    const panel = createPanel({ initData: { ...buildInitData(2), theme } });
+    await waitFor(() => panel.shadow?.querySelector('.ct-panel'));
+    assert.equal(panel.shadow.querySelector('.ct-panel').getAttribute('data-theme'), theme);
+    panel.close();
+  }
+});
 
-  const darkPanel = createPanel({ initData: buildInitData(2) });
-  await waitFor(() => darkPanel.shadow?.querySelector('.ct-panel'));
-  assert.equal(darkPanel.shadow.querySelector('.ct-panel').getAttribute('data-theme'), 'dark');
-  darkPanel.close();
+test('an open panel follows library theme broadcasts and rejects unknown themes', async () => {
+  const panel = createPanel({ initData: { ...buildInitData(2), theme: 'blush' } });
+  await waitFor(() => panel.shadow?.querySelector('.ct-panel'));
+  const root = panel.shadow.querySelector('.ct-panel');
+  assert.equal(root.getAttribute('data-theme'), 'blush');
+
+  let response = null;
+  panel.listeners[0]({ type: 'cofre:theme-changed', theme: 'obsidian' }, {}, (value) => { response = value; });
+  assert.equal(root.getAttribute('data-theme'), 'obsidian');
+  assert.equal(response?.theme, 'obsidian');
+
+  panel.listeners[0]({ type: 'cofre:theme-changed', theme: 'neon' }, {}, () => {});
+  assert.equal(root.getAttribute('data-theme'), 'obsidian');
+  panel.close();
 });

@@ -54,7 +54,7 @@ GOOD TO KNOW
 • No cross-device sync; use JSON export/import to move a vault.
 • Backups are not encrypted. Store them like any other personal file.
 
-CofreTabs by Mad Wolf Studios.
+CofreTabs by MadalinWolf.
 Your tabs. Your vault. Your device.
 ```
 
@@ -76,8 +76,8 @@ alternative, tab organizer, offline, retro terminal
 
 ## Support / homepage copy
 
-Homepage: <https://madwolfstudios.com/>
-Support: <https://madwolfstudios.com/> (replace with the public GitHub issues URL
+Homepage: <https://madwolfstudios.com/cofretabs>
+Support: <https://madwolfstudios.com/cofretabs> (replace with the public GitHub issues URL
 once the repository is published)
 
 ## Screenshot captions

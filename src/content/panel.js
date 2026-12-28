@@ -23,7 +23,9 @@
     TOGGLE_FAVORITE: 'cofre:toggle-favorite',
     OPEN_URL: 'cofre:open-url',
     OPEN_LIBRARY: 'cofre:open-library',
+    THEME_CHANGED: 'cofre:theme-changed',
   };
+  const THEMES = new Set(['dark', 'light', 'blush', 'obsidian']);
   const SAVE_MIN_ANIMATION_MS = 360;
   // Folder grid: 3 columns x 3 rows visible, advancing one row (3 folders)
   // per navigation click. Must stay in sync with the CSS grid.
@@ -42,7 +44,7 @@
     snapshot: null,
     results: null,
     query: '',
-    version: '1.1.0',
+    version: '1.2.0',
     theme: 'dark',
     host: null,
     shadow: null,
@@ -93,15 +95,15 @@
     svg.append(
       svgEl('path', {
         d: 'M4 2.75h12.2L20 6.55V21.25H4z',
-        fill: '#101610',
-        stroke: '#39FF72',
+        fill: 'var(--logo-surface, #101610)',
+        stroke: 'var(--logo-accent, #39FF72)',
         'stroke-width': '1.4',
         'stroke-linejoin': 'round',
       }),
-      svgEl('path', { d: 'M14.1 2.9v4.2h4.1', fill: 'none', stroke: '#20C85A', 'stroke-width': '1.2' }),
-      svgEl('rect', { x: '6.4', y: '10.4', width: '11.2', height: '8.4', fill: 'none', stroke: '#20C85A', 'stroke-width': '1' }),
-      svgEl('path', { d: 'M8.2 12.7l2.2 1.9-2.2 1.9', fill: 'none', stroke: '#39FF72', 'stroke-width': '1.5' }),
-      svgEl('path', { d: 'M12.4 16.5h3.5', stroke: '#39FF72', 'stroke-width': '1.5' }),
+      svgEl('path', { d: 'M14.1 2.9v4.2h4.1', fill: 'none', stroke: 'var(--logo-accent-2, #20C85A)', 'stroke-width': '1.2' }),
+      svgEl('rect', { x: '6.4', y: '10.4', width: '11.2', height: '8.4', fill: 'none', stroke: 'var(--logo-accent-2, #20C85A)', 'stroke-width': '1' }),
+      svgEl('path', { d: 'M8.2 12.7l2.2 1.9-2.2 1.9', fill: 'none', stroke: 'var(--logo-accent, #39FF72)', 'stroke-width': '1.5' }),
+      svgEl('path', { d: 'M12.4 16.5h3.5', stroke: 'var(--logo-accent, #39FF72)', 'stroke-width': '1.5' }),
     );
     return svg;
   }
@@ -244,14 +246,15 @@
   // ------------------------------------------------------------------- styles
 
   async function loadStyles() {
-    const url = chrome.runtime.getURL('src/styles/panel.css');
+    const urls = ['src/styles/panel.css', 'src/styles/themes.css'].map((path) => chrome.runtime.getURL(path));
     try {
-      const response = await fetch(url, { cache: 'no-store' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return { css: await response.text(), link: null };
+      const responses = await Promise.all(urls.map((url) => fetch(url, { cache: 'no-store' })));
+      if (responses.some((response) => !response.ok)) throw new Error('A local panel stylesheet was unavailable.');
+      const stylesheets = await Promise.all(responses.map((response) => response.text()));
+      return { css: stylesheets.join('\n'), links: [] };
     } catch {
-      // Fall back to a stylesheet link; still works in most browsers.
-      return { css: '', link: url };
+      // Fall back to stylesheet links; still works in most browsers.
+      return { css: '', links: urls };
     }
   }
 
@@ -262,7 +265,7 @@
     state.existing = data.existing;
     state.snapshot = data.snapshot;
     state.version = data.version || '1.0.0';
-    state.theme = data.theme === 'light' ? 'light' : 'dark';
+    state.theme = THEMES.has(data.theme) ? data.theme : 'dark';
     state.folderOffset = 0;
     state.previouslyFocused = document.activeElement;
 
@@ -272,7 +275,7 @@
     const shadow = host.attachShadow({ mode: 'open' });
 
     if (styles.css) shadow.append(el('style', { text: styles.css }));
-    if (styles.link) shadow.append(el('link', { rel: 'stylesheet', href: styles.link }));
+    for (const url of styles.links || []) shadow.append(el('link', { rel: 'stylesheet', href: url }));
 
     const closeBtn = el('button', {
       class: 'ct-close',
@@ -423,6 +426,14 @@
         if (message.type === MSG.PANEL_CLOSE) {
           closePanel();
           sendResponse({ closed: true });
+          return false;
+        }
+        if (message.type === MSG.THEME_CHANGED) {
+          if (THEMES.has(message.theme)) {
+            state.theme = message.theme;
+            state.panel?.setAttribute('data-theme', state.theme);
+          }
+          sendResponse({ theme: state.theme });
           return false;
         }
         return false;

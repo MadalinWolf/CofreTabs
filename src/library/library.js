@@ -49,7 +49,7 @@ const state = {
   notice: null,
   prefill: null,
   theme: 'dark',
-  version: '1.1.0',
+  version: '1.2.0',
 };
 
 const dom = {};
@@ -98,6 +98,7 @@ function cacheDom() {
     'folder-list',
     'btn-new-folder',
     'theme-select',
+    'theme-preview',
     'storage-line',
     'version-label',
     'btn-export',
@@ -180,29 +181,51 @@ async function init() {
 function initTheme() {
   state.theme = resolveTheme(readStoredTheme(), systemPrefersLight());
   applyTheme(state.theme);
-  if (dom.themeSelect) {
-    dom.themeSelect.value = state.theme;
-    dom.themeSelect.addEventListener('change', () => void setTheme(dom.themeSelect.value));
-  }
+  updateThemeControls();
+  dom.themeSelect?.addEventListener('change', () => void setTheme(dom.themeSelect.value));
+}
+
+function updateThemeControls() {
+  if (dom.themeSelect) dom.themeSelect.value = state.theme;
+  if (dom.themePreview) dom.themePreview.dataset.theme = state.theme;
 }
 
 async function setTheme(theme) {
-  const value = applyTheme(theme);
-  state.theme = value;
+  const value = normalizeTheme(theme);
+  if (!value) return;
+  state.theme = applyTheme(value);
   persistTheme(value);
-  if (dom.themeSelect) dom.themeSelect.value = value;
+  updateThemeControls();
+  await shareTheme(value);
+}
+
+async function shareTheme(theme) {
   try {
-    // Mirrored to the vault so the injected panel follows the same theme.
-    await vault.setMeta(THEME_META_KEY, value);
+    // The worker mirrors the choice to IndexedDB and updates any open panels.
+    const response = await chrome.runtime.sendMessage({ type: MSG.THEME_CHANGED, theme });
+    if (response?.ok) return;
   } catch {
-    /* the panel keeps its previous theme; nothing else is affected */
+    /* Fall through to the direct local mirror when the worker is unavailable. */
+  }
+  try {
+    await vault.setMeta(THEME_META_KEY, theme);
+  } catch {
+    /* The library still keeps its local preference; nothing else is affected. */
   }
 }
 
 async function syncThemeToVault() {
   try {
+    const local = readStoredTheme();
     const stored = normalizeTheme(await vault.getMeta(THEME_META_KEY));
-    if (!stored) await vault.setMeta(THEME_META_KEY, state.theme);
+    // Older versions could leave only the IndexedDB mirror behind. Restore it
+    // instead of replacing a user's previous choice with the system default.
+    if (!local && stored) {
+      state.theme = applyTheme(stored);
+      persistTheme(stored);
+      updateThemeControls();
+    }
+    if (state.theme !== stored) await shareTheme(state.theme);
   } catch {
     /* non-fatal */
   }

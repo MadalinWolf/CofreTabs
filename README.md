@@ -26,7 +26,7 @@ Everything lives in IndexedDB inside your browser profile. There is no backend, 
 
 **💾 LOCAL FIRST** · **👤 NO ACCOUNTS** · **☁️ NO CLOUD** · **🚫 NO TRACKING** · **📡 NO TELEMETRY**
 
-<p align="center"><strong>Built independently by <a href="https://madwolfstudios.com/">MadWolf Studios 🐺</a></strong></p>
+<p align="center"><strong>Built independently by <a href="https://madwolfstudios.com/">MadalinWolf 🐺</a></strong></p>
 
 ---
 
@@ -37,14 +37,16 @@ Everything lives in IndexedDB inside your browser profile. There is no backend, 
 
 ### 📥 Downloads
 
-**CofreTabs v1.1.0 is available for free!**
+**CofreTabs v1.2.0 is available for free!**
 
 Choose whichever platform you prefer. Both provide the same free browser extension, with no premium features, subscriptions, or hidden costs.
 
 | Platform | Availability | Get it |
 |:--|:--|:--|
-| 💾 GitHub Releases | ✅ v1.1.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
-| 🛍️ Gumroad | ✅ v1.1.0 Available · Pay What You Want | [Download Free on Gumroad](https://madalinwolf.gumroad.com/l/cofretabs) |
+| 💾 GitHub Releases | ✅ v1.2.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
+| 🛍️ Gumroad | ✅ Available · Pay What You Want | [Download Free on Gumroad](https://madalinwolf.gumroad.com/l/cofretabs) |
+
+**Older versions stay available:** [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
 
 **💚 Want to support development?** Gumroad lets you choose your own contribution, including **€0**. You can download CofreTabs completely free, or contribute any amount you wish.
 
@@ -52,7 +54,7 @@ Choose whichever platform you prefer. Both provide the same free browser extensi
 
 For the latest updates and source code, visit the [GitHub repository](https://github.com/MadalinWolf/CofreTabs).
 
-**Current version:** `1.1.0`
+**Current version:** `1.2.0`
 
 **Browser compatibility:** Chrome 102+, Microsoft Edge 102+, Brave, Vivaldi, and Opera (Chromium-based browsers supporting Manifest V3).
 
@@ -435,16 +437,17 @@ The store listings are not currently published. Use the manual installation inst
 
 ## 📦 Release Status
 
-**Version in the source manifest and package metadata: `1.1.0`.**
+**Version in the source manifest and package metadata: `1.2.0`.**
 
 | Item | Status |
 |:--|:--|
 | Source repository | ✅ Public |
-| Current version | `1.1.0` |
+| Current version | `1.2.0` |
 | Price | ✅ Free (donations optional) |
 | Chrome Web Store | Not published |
 | Microsoft Edge Add-ons | Not published |
-| GitHub Releases | ✅ [CofreTabs v1.1.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) |
+| GitHub Releases | ✅ [CofreTabs v1.2.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) |
+| Previous releases | [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
 
 Store listing copy and submission preparation are documented in [`docs/STORE.md`](docs/STORE.md) and [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md).
 
@@ -563,7 +566,8 @@ Your support helps keep independent development, testing, documentation, and fut
 
 ## 🔗 Official Links
 
-- 🐺 **Website:** [MadWolf Studios](https://madwolfstudios.com/)
+- 🐺 **Website:** [MadalinWolf](https://madwolfstudios.com/)
+- 🌐 **CofreTabs page:** [madwolfstudios.com/cofretabs](https://madwolfstudios.com/cofretabs)
 - 💻 **Source code:** [GitHub Repository](https://github.com/MadalinWolf/CofreTabs)
 - 📦 **Releases:** [GitHub Releases](https://github.com/MadalinWolf/CofreTabs/releases)
 - 📝 **Privacy policy:** [`docs/PRIVACY.md`](docs/PRIVACY.md)
@@ -575,7 +579,7 @@ Your support helps keep independent development, testing, documentation, and fut
 
 ## 📜 License
 
-MIT © 2026 Mad Wolf Studios. See [`LICENSE`](LICENSE).
+MIT © 2026 MadalinWolf. See [`LICENSE`](LICENSE).
 
 Third-party notices: [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md).
 
@@ -587,7 +591,7 @@ Third-party notices: [`docs/THIRD-PARTY.md`](docs/THIRD-PARTY.md).
 │   Thanks for using CofreTabs.                                      │
 │                                                                    │
 │   If this saved your tab sanity:                                   │
-│     ★ star the project  → github.com/MadalinWolf/CofreTabs         |
+│     ★ star the project  → github.com/MadalinWolf/CofreTabs         │
 │     → follow the creator → github.com/MadalinWolf                  │
 │     ♥ support the work  → github.com/sponsors/MadalinWolf          │
 │                                                                    │

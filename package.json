@@ -1,12 +1,12 @@
 {
   "name": "cofretabs",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "A privacy-first, retro terminal vault for your browser tabs. Local only, no accounts, no cloud.",
   "type": "module",
   "license": "MIT",
-  "author": "Mad Wolf Studios",
-  "homepage": "https://madwolfstudios.com/",
+  "author": "MadalinWolf",
+  "homepage": "https://madwolfstudios.com/cofretabs",
   "repository": {
     "type": "git",
     "url": "https://github.com/MadalinWolf/CofreTabs.git"

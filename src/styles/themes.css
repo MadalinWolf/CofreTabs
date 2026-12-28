@@ -1,0 +1,533 @@
+/*
+ * Personalization themes shared by the extension library and injected panel.
+ * This file loads after the base styles. Existing Dark and Light tokens stay
+ * in their original stylesheets; Blush and Obsidian map the same reusable
+ * tokens to their own palettes and add only presentation-level refinements.
+ */
+
+/* ------------------------------------------------------------------- Blush */
+
+:root[data-theme='blush'],
+.ct-panel[data-theme='blush'] {
+  color-scheme: light;
+  --bg: #fff0f5;
+  --bg-2: #ffe8f0;
+  --bg-3: #ffe0ec;
+  --green: #a92f64;
+  --green-2: #8f2853;
+  --muted: #7b4b60;
+  --text: #56243a;
+  --text-dim: #6b304d;
+  --warn: #77500a;
+  --error: #a52a45;
+  --error-text: #842037;
+  --fav: #9e3c6c;
+  --success: #2f7654;
+  --line: rgba(169, 47, 100, 0.22);
+  --line-strong: rgba(169, 47, 100, 0.46);
+  --font: "Avenir Next", "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  --radius: 12px;
+  --shadow: 0 18px 45px rgba(116, 45, 74, 0.18);
+
+  --surface-body-a: #fff7fa;
+  --surface-body-b: var(--bg);
+  --surface-body-c: #ffeaf2;
+  --glow-a: rgba(214, 83, 144, 0.1);
+  --glow-b: rgba(245, 184, 208, 0.18);
+  --scanline: transparent;
+  --selection-bg: rgba(214, 83, 144, 0.25);
+  --selection-text: #482032;
+  --scrollbar: rgba(169, 47, 100, 0.3);
+  --sidebar-bg: linear-gradient(180deg, #fff5f9, #ffeaf2);
+  --topbar-bg: rgba(255, 240, 245, 0.94);
+  --inset-bg: #fff6fa;
+  --input-bg: #fffcfd;
+  --readonly-bg: rgba(214, 83, 144, 0.06);
+  --card-bg: linear-gradient(180deg, #fff9fc, #ffeaf2);
+  --empty-bg: rgba(255, 255, 255, 0.55);
+  --dialog-bg: linear-gradient(180deg, #fffcfd, #fff0f5);
+  --dialog-backdrop: rgba(83, 35, 55, 0.3);
+  --toast-bg: #fff8fb;
+  --preview-bg: rgba(214, 83, 144, 0.07);
+
+  --tint-hover: rgba(214, 83, 144, 0.09);
+  --tint-active: rgba(214, 83, 144, 0.15);
+  --tint-faint: rgba(214, 83, 144, 0.055);
+  --tint-row: rgba(214, 83, 144, 0.1);
+  --folder-tag-bg: rgba(245, 184, 208, 0.24);
+  --note-border: rgba(169, 47, 100, 0.38);
+  --btn-bg: rgba(255, 255, 255, 0.72);
+  --btn-primary-bg: #a92f64;
+  --btn-primary-hover-bg: #922655;
+  --btn-primary-glow: rgba(169, 47, 100, 0.2);
+  --btn-primary-text: #fffcfd;
+  --danger-bg: rgba(165, 42, 69, 0.06);
+  --danger-hover-bg: rgba(165, 42, 69, 0.12);
+  --danger-border: rgba(165, 42, 69, 0.42);
+  --danger-text-hover: #74192f;
+  --error-bg: rgba(165, 42, 69, 0.08);
+  --warn-bg: rgba(119, 80, 10, 0.07);
+  --warn-border: rgba(119, 80, 10, 0.35);
+  --info-bg: rgba(214, 83, 144, 0.07);
+  --info-border: rgba(169, 47, 100, 0.34);
+
+  --ct-bg: var(--bg);
+  --ct-bg-2: var(--bg-2);
+  --ct-bg-3: var(--bg-3);
+  --ct-bg-deep: #fff7fa;
+  --ct-bg-edge: #ffeaf2;
+  --ct-glow: var(--glow-a);
+  --ct-scanline: transparent;
+  --ct-card-bg: rgba(255, 249, 252, 0.96);
+  --ct-card-bg-2: rgba(255, 233, 242, 0.96);
+  --ct-tile-bg: rgba(255, 249, 252, 0.94);
+  --ct-tile-bg-soft: rgba(255, 249, 252, 0.58);
+  --ct-footer-bg: rgba(255, 228, 238, 0.9);
+  --ct-inset-bg: var(--inset-bg);
+  --ct-terminal-bg: rgba(255, 246, 250, 0.9);
+  --ct-fav: var(--fav);
+  --ct-shadow: -24px 0 60px rgba(116, 45, 74, 0.2);
+  --ct-green: var(--green);
+  --ct-green-2: var(--green-2);
+  --ct-muted: var(--muted);
+  --ct-text: var(--text);
+  --ct-warn: var(--warn);
+  --ct-error: var(--error);
+  --ct-line: var(--line);
+  --ct-line-strong: var(--line-strong);
+  --ct-font: var(--font);
+
+  --logo-background: #ffe0ec;
+  --logo-border: #f5b8d0;
+  --logo-surface: #fff8fb;
+  --logo-inset: #ffeaf2;
+  --logo-accent: #a92f64;
+  --logo-accent-2: #d65390;
+}
+
+/* ---------------------------------------------------------------- Obsidian */
+
+:root[data-theme='obsidian'],
+.ct-panel[data-theme='obsidian'] {
+  color-scheme: dark;
+  --bg: #101010;
+  --bg-2: #1c1c1c;
+  --bg-3: #303030;
+  --green: #f5f5f5;
+  --green-2: #d4d4d4;
+  --muted: #a0a0a0;
+  --text: #f5f5f5;
+  --text-dim: #d0d0d0;
+  --warn: #e0b86a;
+  --error: #ff8f8f;
+  --error-text: #ffc2c2;
+  --fav: #f5f5f5;
+  --success: #d4d4d4;
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.26);
+  --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius: 8px;
+  --shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+
+  --surface-body-a: #141414;
+  --surface-body-b: var(--bg);
+  --surface-body-c: #0b0b0b;
+  --glow-a: rgba(255, 255, 255, 0.025);
+  --glow-b: rgba(255, 255, 255, 0.018);
+  --scanline: transparent;
+  --selection-bg: rgba(255, 255, 255, 0.24);
+  --selection-text: #ffffff;
+  --scrollbar: rgba(255, 255, 255, 0.24);
+  --sidebar-bg: linear-gradient(180deg, #161616, #111111);
+  --topbar-bg: rgba(16, 16, 16, 0.94);
+  --inset-bg: #0b0b0b;
+  --input-bg: #161616;
+  --readonly-bg: rgba(255, 255, 255, 0.04);
+  --card-bg: linear-gradient(180deg, #202020, #181818);
+  --empty-bg: rgba(255, 255, 255, 0.025);
+  --dialog-bg: linear-gradient(180deg, #1c1c1c, #141414);
+  --dialog-backdrop: rgba(0, 0, 0, 0.8);
+  --toast-bg: #202020;
+  --preview-bg: rgba(255, 255, 255, 0.035);
+
+  --tint-hover: rgba(255, 255, 255, 0.055);
+  --tint-active: rgba(255, 255, 255, 0.095);
+  --tint-faint: rgba(255, 255, 255, 0.035);
+  --tint-row: rgba(255, 255, 255, 0.07);
+  --folder-tag-bg: rgba(255, 255, 255, 0.055);
+  --note-border: rgba(255, 255, 255, 0.28);
+  --btn-bg: #1e1e1e;
+  --btn-primary-bg: #f5f5f5;
+  --btn-primary-hover-bg: #ffffff;
+  --btn-primary-glow: rgba(255, 255, 255, 0.1);
+  --btn-primary-text: #101010;
+  --danger-bg: rgba(255, 143, 143, 0.06);
+  --danger-hover-bg: rgba(255, 143, 143, 0.12);
+  --danger-border: rgba(255, 143, 143, 0.38);
+  --danger-text-hover: #ffd4d4;
+  --error-bg: rgba(255, 143, 143, 0.08);
+  --warn-bg: rgba(224, 184, 106, 0.06);
+  --warn-border: rgba(224, 184, 106, 0.35);
+  --info-bg: rgba(255, 255, 255, 0.045);
+  --info-border: rgba(255, 255, 255, 0.22);
+
+  --ct-bg: var(--bg);
+  --ct-bg-2: var(--bg-2);
+  --ct-bg-3: var(--bg-3);
+  --ct-bg-deep: #141414;
+  --ct-bg-edge: #0b0b0b;
+  --ct-glow: var(--glow-a);
+  --ct-scanline: transparent;
+  --ct-card-bg: rgba(30, 30, 30, 0.98);
+  --ct-card-bg-2: rgba(22, 22, 22, 0.98);
+  --ct-tile-bg: #1c1c1c;
+  --ct-tile-bg-soft: rgba(255, 255, 255, 0.025);
+  --ct-footer-bg: rgba(18, 18, 18, 0.96);
+  --ct-inset-bg: var(--inset-bg);
+  --ct-terminal-bg: #141414;
+  --ct-fav: var(--fav);
+  --ct-shadow: -28px 0 70px rgba(0, 0, 0, 0.68);
+  --ct-green: var(--green);
+  --ct-green-2: var(--green-2);
+  --ct-muted: var(--muted);
+  --ct-text: var(--text);
+  --ct-warn: var(--warn);
+  --ct-error: var(--error);
+  --ct-line: var(--line);
+  --ct-line-strong: var(--line-strong);
+  --ct-font: var(--font);
+
+  --logo-background: #181818;
+  --logo-border: #444444;
+  --logo-surface: #242424;
+  --logo-inset: #101010;
+  --logo-accent: #f5f5f5;
+  --logo-accent-2: #a0a0a0;
+}
+
+/* ------------------------------------------ Shared library/panel corrections */
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .brand-logo {
+  filter: none;
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .tab-monogram {
+  text-shadow: none;
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .btn-primary {
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-bg);
+  text-shadow: none;
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .btn-primary:hover:not(:disabled) {
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-hover-bg);
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .folder-card,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .dialog,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .empty,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .notice,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .toast,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .tab-favicon,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .folder-tag,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .move-select,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .theme-select,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .dialog-close,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .toast-action,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .readonly-url,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .import-preview {
+  border-radius: var(--radius);
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .field input,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .field select,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .field textarea,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .field input[type='file']::file-selector-button {
+  border-radius: calc(var(--radius) - 3px);
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .side-head h2::before,
+:root:is([data-theme='blush'], [data-theme='obsidian']) .kicker::before {
+  content: '— ';
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .nav-prompt {
+  font-size: 0;
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .nav-prompt::before {
+  content: '›';
+  font-size: 13px;
+}
+
+:root:is([data-theme='blush'], [data-theme='obsidian']) .folder-mark > span:last-child {
+  display: none;
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-header {
+  background: var(--tint-faint);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-mark,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-title,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-monogram,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-line-success {
+  filter: none;
+  text-shadow: none;
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-close:hover {
+  background: var(--tint-hover);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-body {
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-body::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn {
+  color: var(--btn-primary-text);
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  border-radius: var(--radius);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn:hover:not(:disabled) {
+  color: var(--btn-primary-text);
+  background: var(--btn-primary-hover-bg);
+  border-color: var(--btn-primary-hover-bg);
+  box-shadow: 0 7px 20px var(--btn-primary-glow);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn.is-saved {
+  color: var(--success);
+  background: var(--tint-faint);
+  border-color: var(--line-strong);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn.is-busy {
+  color: var(--text);
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-cursor {
+  display: none;
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-terminal {
+  border-left-color: var(--line-strong);
+  border-radius: calc(var(--radius) - 3px);
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-line-success,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-tick {
+  color: var(--success);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-search {
+  border-radius: var(--radius);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-search:focus-within {
+  box-shadow: 0 0 0 2px var(--tint-active);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-search-input::-webkit-search-cancel-button {
+  filter: none;
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-tile:hover,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-nav-btn:hover {
+  background: var(--tint-hover);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-item:hover {
+  background: var(--tint-faint);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-page-card,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-existing,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-favicon,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-close,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-tile,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-nav-btn,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-empty {
+  border-radius: var(--radius);
+}
+
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-label::before {
+  content: '—';
+}
+
+/* -------------------------------------------------------- Blush personality */
+
+:root[data-theme='blush'] .sidebar {
+  box-shadow: 12px 0 36px rgba(116, 45, 74, 0.09);
+}
+
+:root[data-theme='blush'] .brand-name::after {
+  content: ' ♡';
+  color: var(--green-2);
+}
+
+:root[data-theme='blush'] .nav-item,
+:root[data-theme='blush'] .folder-link,
+:root[data-theme='blush'] .side-new-folder {
+  border-radius: 10px;
+}
+
+:root[data-theme='blush'] .nav-item {
+  letter-spacing: 0.06em;
+}
+
+:root[data-theme='blush'] .nav-prompt::before {
+  content: '♡';
+  font-size: 12px;
+}
+
+:root[data-theme='blush'] .nav-item[aria-current='page'] .nav-prompt::before {
+  content: '♥';
+}
+
+:root[data-theme='blush'] .side-head h2::before,
+:root[data-theme='blush'] .kicker::before {
+  content: '✦ ';
+}
+
+:root[data-theme='blush'] .search-prompt {
+  font-size: 0;
+}
+
+:root[data-theme='blush'] .search-prompt::before {
+  content: '♡';
+  font-size: 13px;
+}
+
+:root[data-theme='blush'] .tab-list {
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+:root[data-theme='blush'] .folder-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(116, 45, 74, 0.07);
+}
+
+:root[data-theme='blush'] .folder-card::after {
+  content: '♡';
+  position: absolute;
+  top: 12px;
+  right: 13px;
+  color: var(--green-2);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+:root[data-theme='blush'] .folder-open {
+  padding-right: 32px;
+}
+
+:root[data-theme='blush'] .folder-card:hover {
+  box-shadow: 0 10px 24px rgba(116, 45, 74, 0.13);
+}
+
+:root[data-theme='blush'] .empty {
+  border-radius: 20px;
+}
+
+:root[data-theme='blush'] .empty-mark {
+  font-size: 0;
+}
+
+:root[data-theme='blush'] .empty-mark::before {
+  content: '♡  ✦  ♡';
+  font-size: 22px;
+  letter-spacing: 0.12em;
+}
+
+.ct-panel[data-theme='blush'] .ct-title::after {
+  content: ' ♡';
+  color: var(--ct-green-2);
+}
+
+.ct-panel[data-theme='blush'] .ct-label::before {
+  content: '♡';
+}
+
+.ct-panel[data-theme='blush'] .ct-search-prompt {
+  font-size: 0;
+}
+
+.ct-panel[data-theme='blush'] .ct-search-prompt::before {
+  content: '♡';
+  font-size: 13px;
+}
+
+.ct-panel[data-theme='blush'] .ct-prompt {
+  font-size: 0;
+}
+
+.ct-panel[data-theme='blush'] .ct-prompt::before {
+  content: '♥';
+  font-size: 13px;
+}
+
+.ct-panel[data-theme='blush'] .ct-page-card,
+.ct-panel[data-theme='blush'] .ct-folder-tile {
+  box-shadow: 0 4px 14px rgba(116, 45, 74, 0.07);
+}
+
+.ct-panel[data-theme='blush'] .ct-folder-tile {
+  border-radius: 12px;
+}
+
+.ct-panel[data-theme='blush'] .ct-folder-tile:hover {
+  box-shadow: 0 6px 16px rgba(116, 45, 74, 0.12);
+}
+
+/* ------------------------------------------------------ Obsidian refinement */
+
+:root[data-theme='obsidian'] .sidebar {
+  box-shadow: 12px 0 40px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme='obsidian'] .brand-name,
+:root[data-theme='obsidian'] .view-title,
+:root[data-theme='obsidian'] .dialog-head h2 {
+  letter-spacing: 0.09em;
+}
+
+:root[data-theme='obsidian'] .tab-list {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+:root[data-theme='obsidian'] .folder-card:hover {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.ct-panel[data-theme='obsidian'] .ct-title,
+.ct-panel[data-theme='obsidian'] .ct-save-btn {
+  letter-spacing: 0.1em;
+}
+
+.ct-panel[data-theme='obsidian'] .ct-prompt {
+  display: none;
+}
+
+.ct-panel[data-theme='obsidian'] .ct-folder-tile {
+  border-radius: 8px;
+}

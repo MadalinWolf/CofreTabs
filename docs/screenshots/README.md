@@ -3,7 +3,17 @@
 All images here use demo data and a local fixture page. They contain no personal
 browsing data.
 
-## v1.1.0 captures (current)
+## Task 001 captures (current personalization review)
+
+Files in [`task-001/`](task-001/) show the Blush and Obsidian themes in the
+library and the injected panel, plus folder-card and dialog/Trash states. The
+library captures are real extension pages; the panel captures use the real
+`panel.js`/`panel.css`/`themes.css` injected through Chrome's extension action
+on a local fixture, with demo vault records. `restart-verification.json` and
+`actual-verification.json` record the persistence, synchronization and demo
+interaction checks.
+
+## v1.1.0 captures (previous release)
 
 | File | What it shows |
 | --- | --- |

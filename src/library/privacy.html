@@ -7,7 +7,9 @@
     <title>CofreTabs — Privacy Policy</title>
     <meta name="description" content="CofreTabs privacy policy: local-only storage, no accounts, no cloud, no analytics." />
     <link rel="icon" type="image/svg+xml" href="../../assets/icons/favicon.svg" />
+    <script src="../lib/theme-bootstrap.js"></script>
     <link rel="stylesheet" href="../styles/library.css" />
+    <link rel="stylesheet" href="../styles/themes.css" />
     <style>
       /* This page is static documentation; styles stay inline because the
          extension CSP allows styles but not inline scripts. */
@@ -76,17 +78,28 @@
         margin: 18px 0;
         padding: 12px 14px;
         border: 1px dashed var(--line-strong);
-        background: rgba(57, 255, 114, 0.035);
+        background: var(--tint-faint);
       }
     </style>
   </head>
   <body>
     <main class="policy">
       <header class="policy-header">
-        <img src="../../assets/icons/logo.svg" width="46" height="46" alt="" />
+        <svg class="brand-logo" viewBox="0 0 512 512" width="46" height="46" aria-hidden="true" focusable="false">
+          <rect width="512" height="512" rx="92" fill="var(--logo-background, #080B08)" />
+          <rect x="14" y="14" width="484" height="484" rx="80" fill="none" stroke="var(--logo-border, #14351E)" stroke-width="3" />
+          <path d="M112 68h264l64 64v312H76V92c0-13.3 10.7-24 24-24z" fill="var(--logo-surface, #101610)" stroke="var(--logo-accent, #39FF72)" stroke-width="13" stroke-linejoin="round" />
+          <path d="M312 84h92v76h-92z" fill="var(--logo-inset, #070A07)" stroke="var(--logo-accent-2, #20C85A)" stroke-width="7" />
+          <path d="M336 84h30v76h-30z" fill="var(--logo-border, #1B2A1E)" />
+          <path d="M348 84v76" stroke="var(--logo-accent, #39FF72)" stroke-width="4" opacity="0.7" />
+          <path d="M88 370h34v34H88z" fill="var(--logo-inset, #070A07)" stroke="var(--logo-accent-2, #20C85A)" stroke-width="5" />
+          <rect x="120" y="226" width="272" height="164" fill="var(--logo-inset, #070A07)" stroke="var(--logo-accent-2, #20C85A)" stroke-width="7" />
+          <path d="M160 272l52 38-52 38" fill="none" stroke="var(--logo-accent, #39FF72)" stroke-width="21" stroke-linecap="square" stroke-linejoin="miter" />
+          <rect x="240" y="338" width="112" height="21" fill="var(--logo-accent, #39FF72)" />
+        </svg>
         <div>
           <h1>COFRETABS PRIVACY POLICY</h1>
-          <p class="policy-meta">VERSION 1.1.0 · EFFECTIVE 25 OCTOBER 2026 · MADWOLFSTUDIOS</p>
+          <p class="policy-meta">VERSION 1.2.0 · EFFECTIVE 28 DECEMBER 2026 · MADALINWOLF</p>
         </div>
       </header>
 
@@ -189,7 +202,7 @@
       <h2>10. Changes and contact</h2>
       <p>
         Material changes to this policy will be documented in the repository and in release notes. This
-        policy describes extension version 1.1.0. Questions and privacy reports can be raised through the
+        policy describes extension version 1.2.0. Questions and privacy reports can be raised through the
         public GitHub issue tracker at
         <a href="https://github.com/MadalinWolf" target="_blank" rel="noopener noreferrer">github.com/MadalinWolf</a>.
         Do not include personal browsing data in a public issue.
@@ -197,7 +210,6 @@
 
       <nav class="policy-nav" aria-label="Related links">
         <a href="library.html">← BACK TO LIBRARY</a>
-        <a href="https://madwolfstudios.com/" target="_blank" rel="noopener noreferrer">MADWOLFSTUDIOS.COM ↗</a>
         <a href="https://github.com/MadalinWolf" target="_blank" rel="noopener noreferrer">GITHUB ↗</a>
       </nav>
     </main>

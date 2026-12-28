@@ -1,9 +1,9 @@
 # CofreTabs Privacy Policy
 
-**Effective date:** 2026-10-23
-**Publisher:** Mad Wolf Studios
-**Website:** <https://madwolfstudios.com/>
-**Applies to:** CofreTabs browser extension, version 1.0.x
+**Effective date:** 2026-12-28
+**Publisher:** MadalinWolf
+**Website:** <https://madwolfstudios.com/cofretabs>
+**Applies to:** CofreTabs browser extension, version 1.2.x
 
 CofreTabs is a local-only tab vault. It has no backend, no user accounts, no
 analytics and no cloud sync. Your vault lives in your browser profile, on your
@@ -134,7 +134,7 @@ Material changes to this policy will be documented in `CHANGELOG.md` and, where
 practical, in the extension's release notes. The effective date above will be
 updated.
 
-Questions or privacy concerns: <https://madwolfstudios.com/>.
+Questions or privacy concerns: <https://madwolfstudios.com/cofretabs>.
 
 ---
 

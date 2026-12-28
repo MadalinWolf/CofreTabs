@@ -44,20 +44,24 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test('normalizeTheme only accepts dark or light', () => {
+test('normalizeTheme accepts all four themes and rejects unknown values', () => {
   assert.equal(normalizeTheme('dark'), 'dark');
   assert.equal(normalizeTheme('LIGHT'), 'light');
   assert.equal(normalizeTheme('  dark  '), 'dark');
+  assert.equal(normalizeTheme('Blush'), 'blush');
+  assert.equal(normalizeTheme(' OBSIDIAN '), 'obsidian');
   assert.equal(normalizeTheme('blue'), null);
   assert.equal(normalizeTheme(''), null);
   assert.equal(normalizeTheme(null), null);
   assert.equal(normalizeTheme(undefined), null);
-  assert.deepEqual(THEMES, ['dark', 'light']);
+  assert.deepEqual(THEMES, ['dark', 'light', 'blush', 'obsidian']);
 });
 
 test('resolveTheme prefers an explicit choice over the system preference', () => {
   assert.equal(resolveTheme('light', false), 'light');
   assert.equal(resolveTheme('dark', true), 'dark');
+  assert.equal(resolveTheme('blush', false), 'blush');
+  assert.equal(resolveTheme('obsidian', true), 'obsidian');
   // No stored choice: fall back to the system preference, defaulting to dark.
   assert.equal(resolveTheme(null, true), 'light');
   assert.equal(resolveTheme(null, false), 'dark');
@@ -80,6 +84,20 @@ test('persistTheme writes and readStoredTheme reads a normalised value', () => {
   assert.equal(readStoredTheme(storage), null);
 });
 
+test('Blush and Obsidian persist without changing previously stored preferences', () => {
+  for (const existing of ['dark', 'light', 'blush', 'obsidian']) {
+    const storage = memoryStorage({ [THEME_STORAGE_KEY]: existing });
+    assert.equal(readStoredTheme(storage), existing);
+    assert.equal(resolveTheme(readStoredTheme(storage), existing === 'dark'), existing);
+  }
+
+  const storage = memoryStorage({ [THEME_STORAGE_KEY]: 'light' });
+  assert.equal(persistTheme('blush', storage), 'blush');
+  assert.equal(readStoredTheme(storage), 'blush');
+  assert.equal(persistTheme('obsidian', storage), 'obsidian');
+  assert.equal(readStoredTheme(storage), 'obsidian');
+});
+
 test('readStoredTheme and persistTheme survive unavailable storage', () => {
   const broken = {
     getItem() {
@@ -98,6 +116,10 @@ test('applyTheme sets data-theme on the document root', () => {
   const root = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
   assert.equal(applyTheme('light', root), 'light');
   assert.equal(root.attrs['data-theme'], 'light');
+  assert.equal(applyTheme('blush', root), 'blush');
+  assert.equal(root.attrs['data-theme'], 'blush');
+  assert.equal(applyTheme('obsidian', root), 'obsidian');
+  assert.equal(root.attrs['data-theme'], 'obsidian');
   assert.equal(applyTheme('bogus', root), 'dark');
   assert.equal(root.attrs['data-theme'], 'dark');
   // A missing root must not throw.

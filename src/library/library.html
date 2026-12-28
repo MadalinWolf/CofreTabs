@@ -7,7 +7,9 @@
     <title>CofreTabs — Library</title>
     <meta name="description" content="Your local CofreTabs vault. No accounts, no cloud, no tracking." />
     <link rel="icon" type="image/svg+xml" href="../../assets/icons/favicon.svg" />
+    <script src="../lib/theme-bootstrap.js"></script>
     <link rel="stylesheet" href="../styles/library.css" />
+    <link rel="stylesheet" href="../styles/themes.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to vault</a>
@@ -15,7 +17,18 @@
     <div class="app">
       <aside class="sidebar" aria-label="Vault navigation">
         <div class="brand">
-          <img class="brand-logo" src="../../assets/icons/logo.svg" alt="" width="44" height="44" />
+          <svg class="brand-logo" viewBox="0 0 512 512" width="44" height="44" aria-hidden="true" focusable="false">
+            <rect width="512" height="512" rx="92" fill="var(--logo-background, #080B08)" />
+            <rect x="14" y="14" width="484" height="484" rx="80" fill="none" stroke="var(--logo-border, #14351E)" stroke-width="3" />
+            <path d="M112 68h264l64 64v312H76V92c0-13.3 10.7-24 24-24z" fill="var(--logo-surface, #101610)" stroke="var(--logo-accent, #39FF72)" stroke-width="13" stroke-linejoin="round" />
+            <path d="M312 84h92v76h-92z" fill="var(--logo-inset, #070A07)" stroke="var(--logo-accent-2, #20C85A)" stroke-width="7" />
+            <path d="M336 84h30v76h-30z" fill="var(--logo-border, #1B2A1E)" />
+            <path d="M348 84v76" stroke="var(--logo-accent, #39FF72)" stroke-width="4" opacity="0.7" />
+            <path d="M88 370h34v34H88z" fill="var(--logo-inset, #070A07)" stroke="var(--logo-accent-2, #20C85A)" stroke-width="5" />
+            <rect x="120" y="226" width="272" height="164" fill="var(--logo-inset, #070A07)" stroke="var(--logo-accent-2, #20C85A)" stroke-width="7" />
+            <path d="M160 272l52 38-52 38" fill="none" stroke="var(--logo-accent, #39FF72)" stroke-width="21" stroke-linecap="square" stroke-linejoin="miter" />
+            <rect x="240" y="338" width="112" height="21" fill="var(--logo-accent, #39FF72)" />
+          </svg>
           <div class="brand-text">
             <span class="brand-name">COFRETABS</span>
             <span class="brand-tag">Your tabs. Your vault.</span>
@@ -64,10 +77,15 @@
           <a class="side-link" href="privacy.html">PRIVACY POLICY</a>
           <label class="theme-field">
             <span class="theme-label">THEME</span>
-            <select id="theme-select" class="theme-select">
+            <select id="theme-select" class="theme-select" aria-label="Color theme">
               <option value="dark">Dark</option>
               <option value="light">Light</option>
+              <option value="blush">Blush</option>
+              <option value="obsidian">Obsidian</option>
             </select>
+            <span class="theme-preview" id="theme-preview" data-theme="dark" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </span>
           </label>
         </section>
 
@@ -75,8 +93,8 @@
           <div class="storage-line" id="storage-line">0 saved · 0 folders</div>
           <div class="local-line"><span class="dot" aria-hidden="true">●</span> LOCAL ONLY · NO CLOUD</div>
           <div class="studio-line">
-            <span id="version-label">v1.1.0</span> ·
-            <a href="https://madwolfstudios.com/" target="_blank" rel="noopener noreferrer">MADWOLFSTUDIOS</a>
+            <span id="version-label">v1.2.0</span> ·
+            <span>MADALINWOLF</span>
           </div>
         </footer>
       </aside>
@@ -148,7 +166,7 @@
           <span>CofreTabs stores everything in your browser profile. Export a backup before clearing browser data.</span>
           <span class="footer-links">
             <a href="privacy.html">PRIVACY</a>
-            <a href="https://madwolfstudios.com/" target="_blank" rel="noopener noreferrer">MADWOLFSTUDIOS.COM</a>
+            <a href="https://github.com/MadalinWolf/CofreTabs" target="_blank" rel="noopener noreferrer">GITHUB</a>
           </span>
         </footer>
       </main>

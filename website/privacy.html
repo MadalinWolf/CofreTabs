@@ -6,7 +6,9 @@
   <title>Privacy — CofreTabs</title>
   <meta name="description" content="CofreTabs privacy policy. Local-only vault, no accounts, no analytics, no cloud.">
   <meta name="theme-color" content="#080b08">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,12 +20,23 @@
         <img src="assets/icon128.png" width="32" height="32" alt="">
         <span>COFRETABS</span>
       </a>
-      <nav aria-label="Primary">
-        <a href="index.html#features">Features</a>
-        <a href="index.html#privacy">Privacy</a>
-        <a href="index.html#install">Install</a>
-        <a class="nav-github" href="https://github.com/MadalinWolf" rel="noopener">GitHub</a>
-      </nav>
+      <div class="header-actions">
+        <label class="site-theme-picker">
+          <span class="sr-only">Website theme</span>
+          <select id="site-theme" aria-label="Website theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="blush">Blush</option>
+            <option value="obsidian">Obsidian</option>
+          </select>
+        </label>
+        <nav aria-label="Primary">
+          <a href="index.html#features">Features</a>
+          <a href="index.html#privacy">Privacy</a>
+          <a href="index.html#install">Install</a>
+          <a class="nav-github" href="https://github.com/MadalinWolf" rel="noopener">GitHub</a>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -32,7 +45,7 @@
       <div class="wrap legal-wrap">
         <p class="section-kicker">// PRIVACY POLICY</p>
         <h1>Your vault stays<br><span class="accent">on your device.</span></h1>
-        <p class="lede">Effective 2026-10-25 · CofreTabs 1.1.x · Mad Wolf Studios</p>
+        <p class="lede">Effective 2026-12-28 · CofreTabs 1.2.x · MadalinWolf</p>
 
         <p>CofreTabs is a local-only tab vault. It has no backend, no user accounts, no analytics and no cloud sync. Saved tabs, folders and notes live in IndexedDB inside your browser profile.</p>
 
@@ -84,7 +97,7 @@
 
   <footer class="site-footer">
     <div class="wrap footer-bottom">
-      <p><span class="dim">madwolf@studio:~$</span> echo "your tabs. your vault. your device." <span class="cursor">_</span></p>
+      <p><span class="dim">madalinwolf@studio:~$</span> echo "your tabs. your vault. your device." <span class="cursor">_</span></p>
     </div>
   </footer>
 </body>

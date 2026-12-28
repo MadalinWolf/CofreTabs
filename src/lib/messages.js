@@ -16,4 +16,5 @@ export const MSG = Object.freeze({
   OPEN_URL: 'cofre:open-url',
   OPEN_LIBRARY: 'cofre:open-library',
   REFRESH_BADGE: 'cofre:refresh-badge',
+  THEME_CHANGED: 'cofre:theme-changed',
 });
