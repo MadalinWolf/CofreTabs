@@ -6,12 +6,40 @@ browsing data.
 ## Task 001 captures (current personalization review)
 
 Files in [`task-001/`](task-001/) show the Blush and Obsidian themes in the
-library and the injected panel, plus folder-card and dialog/Trash states. The
-library captures are real extension pages; the panel captures use the real
-`panel.js`/`panel.css`/`themes.css` injected through Chrome's extension action
-on a local fixture, with demo vault records. `restart-verification.json` and
-`actual-verification.json` record the persistence, synchronization and demo
-interaction checks.
+library and the injected panel, plus folder-card, edit-dialog and Trash states.
+They were regenerated on 28 December 2026 from the packaged **v1.2.0** build, so
+every frame shows the current branding (`v1.2.0 · MADALINWOLF`, no website link
+in the app UI).
+
+Capture method:
+
+- **Library captures:** the real `src/library/library.html` page running the
+  real `library.js`, `vault.js` and IndexedDB, loaded as an unpacked extension.
+- **Panel captures:** the real, unmodified `panel.js` injected into a local
+  fixture article through `chrome.scripting`, with `panel.css`/`themes.css`
+  loaded from the extension — the panel reads the demo vault through the real
+  message path. Saving and every function check go through the real
+  `Vault` write path.
+- **Demo fixture data only** (the same well-known public URLs as the v1.1.0
+  captures): 5 saved tabs, 7 folders, 1 trashed, 2 favorites. No personal
+  browsing data appears in any image. Viewport 1440×1000, device scale factor 1,
+  PNG.
+- **Browser:** Playwright Chromium (`ms-playwright/chromium-1248`),
+  `--headless=new`. Branded Google Chrome 159 refuses `--load-extension`
+  (`--load-extension is not allowed in Google Chrome, ignoring`), so the
+  capture runs on Chromium, which accepts it. The capture copy of the extension
+  adds `host_permissions: ["<all_urls>"]` so the library page can inject the
+  panel without a toolbar gesture; the shipped manifest is unchanged
+  (`activeTab` + `scripting` — see `actual-verification.json`).
+- The capture harness is temporary and is not committed, matching the
+  repository's existing convention for screenshot tooling.
+
+`verification.json`, `actual-verification.json` and `restart-verification.json`
+record the theme, contrast, persistence, synchronization, network and demo
+interaction checks from that same run — including a full browser restart that
+proves the theme and vault survive (Blush and Obsidian both verified). Remote
+requests initiated by the local antivirus on the capture machine are listed
+separately under `environmentRequests`; `unexpectedRemoteRequests` is empty.
 
 ## v1.1.0 captures (previous release)
 

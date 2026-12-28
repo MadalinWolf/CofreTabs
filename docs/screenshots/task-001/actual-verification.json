@@ -1,14 +1,6 @@
 {
-  "initialPanelTheme": "obsidian",
-  "initialDiagnostics": {
-    "rootTheme": "obsidian",
-    "tileBg": "rgb(28, 28, 28)",
-    "saveBg": "rgb(245, 245, 245)",
-    "rootTileVar": "#1c1c1c",
-    "rootPrimaryVar": "#f5f5f5"
-  },
-  "liveLibraryPanelTheme": "blush",
-  "panelDiagnostics": {
+  "panelBlush": {
+    "present": true,
     "rootTheme": "blush",
     "rootTileVar": "rgba(255, 249, 252, 0.94)",
     "rootPrimaryVar": "#a92f64",
@@ -17,19 +9,53 @@
     "tileFilter": "none",
     "tileBlend": "normal",
     "scanline": "transparent",
-    "primaryBg": "#a92f64",
     "saveBg": "rgb(169, 47, 100)",
     "saveColor": "rgb(255, 252, 253)",
     "saveDisabled": false,
-    "forcedColors": false,
-    "bodyBg": "rgb(246, 243, 239)"
+    "forcedColors": "auto",
+    "bodyBg": "rgb(247, 245, 240)"
   },
-  "liveLibraryPanelThemeBack": "obsidian",
-  "libraryFunctionChecks": "search, favorite toggle, and edit/save passed against real IndexedDB",
-  "extensionResourceRequests": [],
+  "panelObsidian": {
+    "present": true,
+    "rootTheme": "obsidian",
+    "rootTileVar": "#1c1c1c",
+    "rootPrimaryVar": "#f5f5f5",
+    "tileBg": "rgb(28, 28, 28)",
+    "tileOpacity": "1",
+    "tileFilter": "none",
+    "tileBlend": "normal",
+    "scanline": "transparent",
+    "saveBg": "rgb(245, 245, 245)",
+    "saveColor": "rgb(16, 16, 16)",
+    "saveDisabled": false,
+    "forcedColors": "auto",
+    "bodyBg": "rgb(247, 245, 240)"
+  },
+  "libraryFunctionChecks": "search (1 match, 5 restored), favorite toggle (false→true→restored), edit/save (note saved and cleared)",
+  "extensionResourceRequests": [
+    "chrome-extension://flfmjjmipjbbokhghpocfkejjlenkmgm/src/styles/panel.css",
+    "chrome-extension://flfmjjmipjbbokhghpocfkejjlenkmgm/src/styles/themes.css"
+  ],
   "unexpectedRemoteRequests": [],
+  "environmentRequests": [
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=13734&tm=2026-12-28T16%3A09%3A00.448Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1eff6&tm=2026-12-28T16%3A09%3A01.448Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=17468&tm=2026-12-28T16%3A09%3A02.448Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1516c&tm=2026-12-28T16%3A09%3A03.451Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1530a&tm=2026-12-28T16%3A09%3A04.297Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/to/wsm.sessionActivated?tm=2026-12-28T16%3A09%3A04.298Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=19d2d&tm=2026-12-28T16%3A09%3A04.800Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1ef4e&tm=2026-12-28T16%3A09%3A05.308Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1116b&tm=2026-12-28T16%3A09%3A05.819Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1f9c2&tm=2026-12-28T16%3A09%3A06.328Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/to/wsm.sessionDeactivated?tm=2026-12-28T16%3A09%3A06.423Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1e464&tm=2026-12-28T16%3A09%3A07.445Z",
+    "http://gc.kis.v2.scr.kaspersky-labs.com/C51AA18B-F56E-491D-98B2-A13FCDDC3CD2/33B031C8-4048-46C3-AD26-210CA6F336CB/from?get&nocache=1eb4b&tm=2026-12-28T16%3A09%3A08.445Z"
+  ],
+  "environmentNote": "Local antivirus (Kaspersky) injects web-protection beacons into pages on this capture machine; they are not initiated by CofreTabs and are listed separately.",
   "extensionPermissions": [
     "activeTab",
     "scripting"
-  ]
+  ],
+  "captureBuildPatch": "host_permissions <all_urls> added to the capture copy only; shipped manifest unchanged"
 }

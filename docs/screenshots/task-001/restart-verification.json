@@ -1,37 +1,34 @@
 [
   {
-    "phase": "first launch",
-    "root": "obsidian",
-    "local": "obsidian",
-    "meta": "obsidian",
-    "colorScheme": "dark"
-  },
-  {
-    "phase": "existing light selected",
-    "root": "light",
-    "local": "light",
-    "meta": "light",
-    "colorScheme": "light"
-  },
-  {
-    "phase": "after restart",
-    "root": "light",
-    "local": "light",
-    "meta": "light",
-    "colorScheme": "light"
-  },
-  {
-    "phase": "Blush after restart",
+    "phase": "Blush selected",
     "root": "blush",
     "local": "blush",
     "meta": "blush",
-    "colorScheme": "light"
+    "colorScheme": "light",
+    "rows": "5"
+  },
+  {
+    "phase": "after restart",
+    "root": "blush",
+    "local": "blush",
+    "meta": "blush",
+    "colorScheme": "light",
+    "rows": "5"
+  },
+  {
+    "phase": "Obsidian selected",
+    "root": "obsidian",
+    "local": "obsidian",
+    "meta": "obsidian",
+    "colorScheme": "dark",
+    "rows": "5"
   },
   {
     "phase": "Obsidian after restart",
     "root": "obsidian",
     "local": "obsidian",
     "meta": "obsidian",
-    "colorScheme": "dark"
+    "colorScheme": "dark",
+    "rows": "5"
   }
 ]
