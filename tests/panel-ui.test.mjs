@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 
+import { getDictionary } from '../src/lib/i18n.js';
+
 const PANEL_SOURCE = await readFile(new URL('../src/content/panel.js', import.meta.url), 'utf8');
 const PANEL_CSS = await readFile(new URL('../src/styles/panel.css', import.meta.url), 'utf8');
 
 function baseInit(overrides = {}) {
   return {
+    lang: 'en',
+    strings: getDictionary('en'),
     page: {
       title: 'A Very Long Page Title That Should Still Render Safely',
       url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&feature=share&t=120',
@@ -98,7 +102,7 @@ async function waitFor(predicate, timeout = 3000) {
   throw new Error('Timed out waiting for the panel');
 }
 
-function createPanel({ initData, saveResponse, saveDeferred = false, searchResults = [] }) {
+function createPanel({ initData, saveResponse, saveDeferred = false, searchResults = [], closeTabResponse = null }) {
   const dom = new JSDOM('<!doctype html><html><head></head><body><button id="page-focus">page</button></body></html>', {
     url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     runScripts: 'outside-only',
@@ -165,6 +169,9 @@ function createPanel({ initData, saveResponse, saveDeferred = false, searchResul
             break;
           case 'cofre:trash-tab':
             respond({ ok: true, data: { entry: { id: message.id } } });
+            break;
+          case 'cofre:close-tab':
+            respond(closeTabResponse ?? { ok: true, data: { closed: true } });
             break;
           default:
             respond({ ok: true, data: {} });
@@ -387,5 +394,140 @@ test('supports Escape to close and announces save status', async () => {
   assert.equal(panel.host, null);
   assert.equal(panel.listeners.length, 0);
   assert.equal(panel.window.__cofreTabsPanel, undefined);
+  panel.close();
+});
+
+// ------------------------------------------------------------ Task 017
+
+test('SAVE & CLOSE sends closeAfter and reports the close result', async () => {
+  const panel = createPanel({
+    initData: baseInit(),
+    saveResponse: {
+      ok: true,
+      data: {
+        duplicate: false,
+        entry: { id: 'tab-9', title: 'Saved page', createdAt: Date.now() },
+        folder: { name: 'YouTube' },
+        closed: true,
+        closeError: null,
+      },
+    },
+  });
+  await waitFor(() => panel.shadow?.querySelector('#ct-save-close-btn'));
+  const secondary = panel.shadow.querySelector('#ct-save-close-btn');
+  assert.match(secondary.textContent, /SAVE & CLOSE/);
+  assert.match(panel.shadow.querySelector('#ct-save-btn').textContent, /SAVE THIS TAB/);
+
+  secondary.click();
+  await waitFor(() => panel.calls.some((c) => c.type === 'cofre:save-tab'));
+
+  // One atomic message: the service worker closes only after the write.
+  const saveCall = panel.calls.find((c) => c.type === 'cofre:save-tab');
+  assert.equal(saveCall.payload.closeAfter, true);
+  assert.equal(panel.calls.filter((c) => c.type === 'cofre:close-tab').length, 0);
+
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('TAB CLOSED'));
+  assert.match(panel.shadow.querySelector('#ct-terminal').textContent, /SAVED/);
+  panel.close();
+});
+
+test('a failed save never requests a tab close', async () => {
+  const panel = createPanel({
+    initData: baseInit(),
+    saveResponse: { ok: false, error: { message: 'disk full' } },
+  });
+  await waitFor(() => panel.shadow?.querySelector('#ct-save-close-btn'));
+  panel.shadow.querySelector('#ct-save-close-btn').click();
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('SAVE FAILED'));
+
+  assert.equal(panel.calls.filter((c) => c.type === 'cofre:save-tab').length, 1);
+  assert.equal(panel.calls.filter((c) => c.type === 'cofre:close-tab').length, 0, 'no close on failure');
+  assert.match(panel.shadow.querySelector('#ct-save-close-btn').textContent, /SAVE & CLOSE/, 'still offer save & close');
+  assert.match(panel.shadow.querySelector('#ct-terminal').textContent, /disk full/);
+  panel.close();
+});
+
+test('a close failure after a successful save is reported distinctly', async () => {
+  const panel = createPanel({
+    initData: baseInit(),
+    saveResponse: {
+      ok: true,
+      data: {
+        duplicate: false,
+        entry: { id: 'tab-9', title: 'Saved page', createdAt: Date.now() },
+        folder: { name: 'YouTube' },
+        closed: false,
+        closeError: 'API',
+      },
+    },
+  });
+  await waitFor(() => panel.shadow?.querySelector('#ct-save-close-btn'));
+  panel.shadow.querySelector('#ct-save-close-btn').click();
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('CLOSE FAILED'));
+
+  const terminal = panel.shadow.querySelector('#ct-terminal').textContent;
+  assert.match(terminal, /SAVED/, 'saved state is still communicated');
+  assert.match(terminal, /tab left open/i);
+  // The secondary action becomes the explicit close so the user can retry.
+  assert.match(panel.shadow.querySelector('#ct-save-close-btn').textContent, /CLOSE TAB/);
+  panel.close();
+});
+
+test('duplicates are never closed automatically; CLOSE TAB is explicit', async () => {
+  const panel = createPanel({
+    initData: baseInit(),
+    saveResponse: {
+      ok: true,
+      data: { duplicate: true, entry: { id: 'tab-1', title: 'Existing', folderName: 'YouTube', createdAt: Date.now() } },
+    },
+    closeTabResponse: { ok: true, data: { closed: true } },
+  });
+  await waitFor(() => panel.shadow?.querySelector('#ct-save-close-btn'));
+  panel.shadow.querySelector('#ct-save-close-btn').click();
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('ALREADY IN VAULT'));
+
+  assert.equal(panel.calls.filter((c) => c.type === 'cofre:close-tab').length, 0, 'no automatic close on duplicate');
+  const terminal = panel.shadow.querySelector('#ct-terminal').textContent;
+  assert.match(terminal, /CLOSE TAB to close/);
+
+  // Explicit second press performs the close.
+  const secondary = panel.shadow.querySelector('#ct-save-close-btn');
+  assert.match(secondary.textContent, /CLOSE TAB/);
+  secondary.click();
+  await waitFor(() => panel.calls.some((c) => c.type === 'cofre:close-tab'));
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('TAB CLOSED'));
+  panel.close();
+});
+
+test('a refused tab close leaves the page open with an error message', async () => {
+  const panel = createPanel({
+    initData: baseInit(),
+    saveResponse: { ok: true, data: { duplicate: true, entry: { id: 'tab-1', title: 'Existing', folderName: 'YouTube', createdAt: Date.now() } } },
+    closeTabResponse: { ok: true, data: { closed: false, message: 'The browser refused to close this tab.' } },
+  });
+  await waitFor(() => panel.shadow?.querySelector('#ct-save-close-btn'));
+  const secondary = panel.shadow.querySelector('#ct-save-close-btn');
+  secondary.click();
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('ALREADY IN VAULT'));
+  panel.shadow.querySelector('#ct-save-close-btn').click();
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('CLOSE FAILED'));
+  assert.match(panel.shadow.querySelector('#ct-terminal').textContent, /refused/);
+  panel.close();
+});
+
+test('plain SAVE keeps closeAfter false', async () => {
+  const panel = createPanel({
+    initData: baseInit(),
+    saveResponse: {
+      ok: true,
+      data: { duplicate: false, entry: { id: 'tab-9', title: 'Saved page', createdAt: Date.now() }, folder: { name: 'YouTube' } },
+    },
+  });
+  await waitFor(() => panel.shadow?.querySelector('#ct-save-btn'));
+  panel.shadow.querySelector('#ct-save-btn').click();
+  await waitFor(() => panel.calls.some((c) => c.type === 'cofre:save-tab'));
+  const saveCall = panel.calls.find((c) => c.type === 'cofre:save-tab');
+  assert.equal(saveCall.payload.closeAfter, false);
+  await waitFor(() => (panel.shadow.querySelector('#ct-terminal')?.textContent || '').includes('SAVE COMPLETE'));
   panel.close();
 });

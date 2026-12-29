@@ -4,6 +4,75 @@ All notable changes to CofreTabs are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 29 December 2026
+
+The **Productivity Update (Tasks 017–027)** — released as v1.4.0 together
+with the previously approved Personalization and Organization phases.
+Manual owner acceptance of Tasks 017–027 remains tracked in
+`docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md`.
+
+### Added
+
+- **Save & Close:** a secondary panel action that stores the page first and
+  only then closes the originating tab (URL re-validated; duplicates are
+  never closed automatically — an explicit CLOSE TAB is offered instead).
+  Distinct outcomes for saved+closed, saved+close-failed and not-saved.
+- **Save multiple tabs:** library dialog listing open tabs (titles, current-
+  window and already-saved badges), Select Window/All/None, destination
+  (automatic domain folders, an existing folder or a new folder), SAVE and
+  SAVE & CLOSE with confirmation, a window-collapse warning and honest
+  saved/already/failed/closed/close-failed counts. Driven by the optional
+  `tabs` permission, requested only when the feature is used; incognito and
+  restricted pages are never listed.
+- **Workspaces:** project-scoped views that reference existing pages and
+  folders (never copy them), with a sidebar switcher, workspace dialog
+  (name/description/color/emoji/icon), folder-membership management, a bulk
+  WORKSPACE… action, scoped empty states and panel workspace chips.
+- **Browsing sessions:** save the current window (order, pinned and active
+  state preserved) or any selection as a named, described, workspace-linked
+  session; edit/reorder/remove entries, duplicate, delete (undoable), and
+  restore into the current or a new window with skip/focus/copy handling for
+  already-open pages, batched creation and per-outcome results. Sessions
+  store URLs only — never cookies, logins or form state.
+- **Bookmark import:** HTML file import (hostile-input-safe Netscape parser)
+  and direct browser import via the optional `bookmarks` permission, with a
+  preview (counts, invalid entries, duplicates, checkable folder tree),
+  destination modes (keep hierarchy / by domain / existing folder / new
+  root), depth-safe flattening and a single undo of exactly the imported
+  records. Browser bookmarks are never modified.
+- **Command palette:** `Ctrl+Shift+K` or the topbar launcher; ranked fuzzy
+  results across commands, workspaces, sessions, folders, tags, smart
+  folders and saved pages, with keyboard navigation and a whitelisted
+  registry that dispatches the same validated actions as the normal UI.
+- **Configurable internal shortcuts:** palette, search, new folder, multi-
+  save, save session, undo and workspace cycling — validated (browser-
+  reserved keys refused), conflict-detected, resettable, never firing while
+  typing; browser-global shortcuts open the browser's own settings page.
+- **Local statistics:** a STATS dashboard with summary cards, reading-status
+  distribution, top domains, largest folders and local activity (opened via
+  CofreTabs, never-opened vs unknown-history shown separately, session/
+  bulk/bookmark counters) with a counters-only reset. Derived purely from
+  existing records — no event log, no telemetry.
+- **English + Spanish:** a lightweight local translation layer with exact
+  en/es parity (~700 keys), runtime translation of the static library DOM,
+  immediate language switching in the library (panel picks it up on next
+  open), and completeness tests covering code keys, error codes and static
+  markup.
+
+### Fixed
+
+- **List-row grid columns:** the selection checkbox added in the Organization
+  Update left the row grid with an implicit extra column (title/actions
+  misplaced); rows now declare all four columns explicitly.
+- **Save/close permission flow:** the multi-tab dialog checks for an already
+  granted `tabs` permission before requesting one, so granted installs never
+  depend on a gesture.
+- **Schema migration portability:** version-change bookkeeping uses the
+  versionchange transaction (`event.target.transaction`) instead of
+  `db.objectStore()` during upgrade.
+- **Advanced search folder filter** resolves against the folder index (Map)
+  instead of object indexing.
+
 ## [1.3.0] - 29 December 2026
 
 ### Added
@@ -137,7 +206,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Palette preview**: the library selector shows the active theme's four core
   colors.
 - **CofreTabs website page**: a themed static page prepared for
-  `https://madwolfstudios.com/cofretabs`, with Dark, Light, Blush and Obsidian
+  `https://madwolfstudios.com/projects/cofretabs`, with Dark, Light, Blush and Obsidian
   choices in the header next to the navigation.
 - **Early theme bootstrap**: saved preferences apply before first paint to reduce
   wrong-theme flashes.
@@ -249,7 +318,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Not published to GitHub or the Chrome Web Store; website not deployed.
 - Donation URL not configured (`TODO: ADD DONATION LINK`).
 
-[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MadalinWolf/CofreTabs/compare/49958da6d0c971ea819c034650cf3a5d2caebfde...v1.1.0

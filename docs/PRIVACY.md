@@ -2,7 +2,7 @@
 
 **Effective date:** 2026-12-28
 **Publisher:** MadalinWolf
-**Website:** <https://madwolfstudios.com/cofretabs>
+**Website:** <https://madwolfstudios.com/projects/cofretabs>
 **Applies to:** CofreTabs browser extension, version 1.2.x
 
 CofreTabs is a local-only tab vault. It has no backend, no user accounts, no
@@ -134,7 +134,7 @@ Material changes to this policy will be documented in `CHANGELOG.md` and, where
 practical, in the extension's release notes. The effective date above will be
 updated.
 
-Questions or privacy concerns: <https://madwolfstudios.com/cofretabs>.
+Questions or privacy concerns: <https://madwolfstudios.com/projects/cofretabs>.
 
 ---
 

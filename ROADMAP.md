@@ -38,7 +38,7 @@ versioned as v1.2.0 for release.
 
 ## Task 002 — Theme Collection Expansion
 
-**Status:** Implemented — owner approval pending (manual verification outstanding).
+**Status:** Implemented - owner-approved 29 December 2026 (combined Tasks 001-016 acceptance; manual verification outstanding items closed by the owner report).
 
 Added three selectable themes (Porcelain, Lavender Dream, Midnight) on top of
 the Task 001 architecture, without touching persistence, synchronization,
@@ -83,7 +83,7 @@ permissions, or the existing Dark/Light/Blush/Obsidian themes.
 
 ## Task 003 — Custom Accent Colors and Theme Previews
 
-**Status:** Implemented — automated verification complete; owner approval pending.
+**Status:** Implemented - automated verification complete; owner-approved 29 December 2026 (combined Tasks 001-016 acceptance).
 
 ### Acceptance criteria
 
@@ -119,7 +119,7 @@ permissions, or the existing Dark/Light/Blush/Obsidian themes.
 
 ## Task 004 — Custom Folder Icons, Emojis and Colors
 
-**Status:** Implemented — automated verification complete; owner approval pending.
+**Status:** Implemented - automated verification complete; owner-approved 29 December 2026 (combined Tasks 001-016 acceptance).
 
 ### Acceptance criteria
 
@@ -153,7 +153,7 @@ permissions, or the existing Dark/Light/Blush/Obsidian themes.
 
 ## Task 005 — Compact Layouts, Grid and List Views
 
-**Status:** Implemented — automated verification complete; owner approval pending.
+**Status:** Implemented - automated verification complete; owner-approved 29 December 2026 (combined Tasks 001-016 acceptance).
 
 ### Acceptance criteria
 
@@ -184,7 +184,7 @@ permissions, or the existing Dark/Light/Blush/Obsidian themes.
 
 ## Task 006 — Final QA, Polish and Release Preparation
 
-**Status:** Automated QA and local build complete — owner approval pending.
+**Status:** Automated QA and local build complete - owner-approved 29 December 2026 (combined Tasks 001-016 acceptance).
 
 ### Completed
 
@@ -214,8 +214,9 @@ permissions, or the existing Dark/Light/Blush/Obsidian themes.
 
 ## Tasks 007–016 — Organization Update (Batch 003)
 
-**Status:** Implemented and verified automatically — **owner approval
-pending** (manual acceptance outstanding). Nothing has been committed.
+**Status:** Implemented, verified automatically and **owner-approved on
+29 December 2026** (combined Tasks 001-016 acceptance). Publication remains a
+separate owner decision.
 
 ### Completed work (implementation record)
 
@@ -279,18 +280,164 @@ pending** (manual acceptance outstanding). Nothing has been committed.
   ≈14 ms; built-in/custom smart ≈12–16 ms; listTags ≈11 ms; panel snapshot
   ≈20 ms.
 
-### Owner acceptance (all pending — check during manual testing)
+### Owner acceptance (recorded)
 
-- [ ] Tasks 007–016 manually tested and approved (see
-      [`docs/MANUAL-ACCEPTANCE-CHECKLIST.md`](docs/MANUAL-ACCEPTANCE-CHECKLIST.md)).
-- [ ] Outstanding Personalization items (graphical icons, folder Grid/List,
+**Owner report, 29 December 2026:** Tasks 001-016 personally installed and
+tested - **161 passed / 0 failed / 0 pending, no bug reports. Owner approval
+GRANTED** for the functionality of Tasks 001-016. Publication of these phases
+is still pending a separate owner decision (the v1.3.0 code and release were
+authorized separately by the owner afterwards).
+
+- [x] Tasks 001-016 manually tested and approved (owner report: 161/161).
+- [x] Outstanding Personalization items (graphical icons, folder Grid/List,
       responsive verification, theme-sync retest) personally confirmed.
-- [ ] Combined release version approved (recommendation in the batch report).
-- [ ] Publication criteria (commit/push/tag/release) — owner approval only.
+- [x] Combined release version approved by the owner (v1.3.0, published by
+      explicit owner instruction).
+- [x] Publication of the combined batches - owner-authorized and executed
+      (commit `f91f6b4`, tag `v1.3.0`).
+
+Automated verification and owner manual testing remain recorded separately
+above; no individual historical test results are inferred beyond this report.
+
+## Batch 004 — Productivity Update (Tasks 017–027) — in progress
+
+**Owner acceptance recorded (29 December 2026):** Tasks 001–016 tested
+161/161 passed, 0 failed, 0 pending — approval granted for functionality.
+
+### Completed so far
+
+- [x] Foundations: `src/lib/productivity.js` (session validation, Netscape
+      bookmark HTML parser, shortcut validation/conflicts, fuzzy matching,
+      workspace membership scoping, local statistics), `src/lib/commands.js`
+      (whitelisted command registry + ranking).
+- [x] Storage schema **v3**: guarded additive `workspaces` + `sessions`
+      stores; workspace membership by reference (canonical records, never
+      copied); reconcile on permanent tab/folder delete (Trash/restore keeps
+      associations); sessions with URL snapshots; local activity counters,
+      language preference and validated internal shortcuts in `meta`.
+- [x] Backup schema **v3**: workspaces, sessions, language, shortcuts,
+      activity; v1/v2 still import; newer files rejected with
+      `INCOMPATIBLE_SCHEMA`.
+- [x] Permissions: manifest gains `optional_permissions: ["tabs","bookmarks"]`
+      (requested only when multi-tab save/session capture or direct bookmark
+      import is explicitly used). No host permissions, no history access.
+- [x] `getLibrary` / `getPanelSnapshot` accept `workspaceId` scope (effective
+      tabs = direct members + assigned folder subtrees; folder scope includes
+      ancestors so nested assignments stay reachable; virtual Favorites is
+      global-only).
+- [x] Tests: `npm test` → **202/202** (new: `productivity.test.mjs`,
+      `vault-productivity.test.mjs`).
+- [x] **Task 017 Save & Close:** panel SAVE & CLOSE button (secondary
+      action), atomic save-then-close in `handleSaveTab` (sender-tab only,
+      URL re-validated before close, duplicates never auto-closed → explicit
+      CLOSE TAB), distinct outcomes (saved+closed / saved+close failed / not
+      saved), `CLOSE_TAB` message;6 new panel tests.
+- [x] **Task 018 Save multiple tabs:** library dialog with optional `tabs`
+      permission request on gesture (denial degrades gracefully), per-tab
+      checkboxes + current-window/saved badges, Select Window/All/None,
+      destination (automatic / existing folder / new folder), SAVE and SAVE
+      & CLOSE with confirmation + window-collapse warning, per-tab
+      save-before-close ordering, honest result counts (saved/already/failed/
+      closed/close-failed), incognito and restricted tabs excluded, bulk
+      activity counter; panel link opens the dialog via `?action=multi`.
+- [x] i18n infrastructure: `src/lib/i18n.js` (stable keys, English fallback,
+      error-code table, plural/number/date helpers), library `t()/errText()`
+      + `applyLanguage()`, LANGUAGE settings section, panel receives
+      `lang`+`strings` with PANEL_INIT (documented: panel applies new
+      language on next open).
+- [x] Tests: `npm test` → **211/211**.
+- [x] **Task 019 Workspaces:** sidebar switcher (All + per-workspace scope,
+      persisted preference), scoped `getLibrary` views with workspace kicker
+      and reassuring empty state, workspace dialog (name/description/color/
+      emoji/icon), folder-membership dialog, bulk WORKSPACE… picker with
+      undo, delete-with-undo (never touches pages/folders), panel workspace
+      chips scoped through `PANEL_SNAPSHOT {workspaceId}`.
+- [x] **Task 020 Session saving:** SESSIONS view + nav item, CAPTURE WINDOW
+      (optional `tabs` permission, incognito excluded, order/pinned/active
+      preserved), SAVE AS SESSION… from any selection, save dialog with
+      workspace + optional close-after-save (confirmed, saved first),
+      edit dialog (rename/description/workspace, remove + reorder entries
+      with undo), duplicate, delete with undo.
+- [x] **Task 021 Session restoration:** restore dialog with per-entry
+      selection, current/new window destination, skip/focus/copy duplicate
+      modes (permission requested only when needed), >10-page confirmation,
+      batched tab creation, active-tab and pinned restoration, honest
+      per-outcome results, `sessionsRestored` counter; session records are
+      never modified by restoring.
+- [x] **Task 022 Bookmark import:** HTML file import (Netscape parser,
+      hostile input safe) and direct browser import (optional `bookmarks`
+      permission on press), preview with counts/invalid/duplicates,
+      checkable folder tree, destinations (preserve hierarchy / by domain /
+      existing folder / new root), duplicate skip, depth-flatten fallback,
+      single-undo of exactly the imported records, `bookmarksImported`
+      counter; original browser bookmarks never touched.
+- [x] Tests: `npm test` → **213/213**.
+- [x] **Task 023 Command palette:** topbar launcher + Ctrl+Shift+K, ranked
+      fuzzy results across commands/workspaces/sessions/folders/tags/smart/
+      saved pages with category badges, keyboard navigation (↑↓/Enter/Esc),
+      focus restoration, whitelist registry dispatching existing actions
+      (save-current/save-close reuse the same validated paths), no
+      destructive commands.
+- [x] **Task 024 Shortcuts:** engine wired to a validated map from
+      `vault.getShortcuts()` (reserved browser combos rejected, conflicts
+      detected), settings section with per-action capture (Esc cancels,
+      reserved keys refused with explanation), conflict badges, reset,
+      browser-managed global shortcut opened via `chrome://extensions/
+      shortcuts`, never intercepts typing in inputs/textareas.
+- [x] **Task 025 Statistics:** STATS view with summary cards, reading-status
+      bars, top domains, largest folders, local activity (opened via
+      CofreTabs, never-opened vs unknown-history shown separately, most
+      opened, session/bulk/bookmark counters) and a counters-only reset;
+      everything derived from existing records — no event log, no telemetry.
+- [x] Tests: `npm test` → **213/213**.
+- [x] **Task 026 Multilingual (en/es):** `src/lib/i18n.js` grew to ~700
+      keys with exact en/es parity (stable snake_case keys for new UI +
+      English-source keys for legacy strings, documented convention);
+      `applyLanguage()` translates the static library DOM at runtime (with
+      originals remembered for switching back) and skips all dynamic/user
+      content regions; ~190 wrapped `t()`/`tr()` call sites across
+      library.js/panel.js; parameterized toasts converted; error codes map
+      through `errorMessage()`; LANGUAGE settings section applies immediately
+      in the library (panel receives `lang`+`strings` with PANEL_INIT and
+      applies on next open — documented limitation). New tests:
+      `tests/i18n.test.mjs` (parity, code-key coverage, error-code coverage,
+      static-markup coverage, fallback/no-HTML safety).
+- [x] Tests: `npm test` → **220/220**.
+- [x] **Task 027 Integrated QA:**
+      - regression: full suite green (220 tests) incl. updated panel/
+        manifest/website assertions; owner-approved Tasks 001–016 recorded
+        as 161/161 in this ROADMAP + the original checklist header;
+      - storage: schema **v3** (guarded `workspaces`/`sessions` stores) and
+        backup **v3** (v1/v2 import unchanged, newer rejected), documented
+        in ARCHITECTURE.md + BACKUP-FORMAT.md;
+      - permissions: required set still only `activeTab`+`scripting`;
+        `tabs`/`bookmarks` optional and requested on feature use (the
+        capture copy pre-grants them for headless verification — the
+        shipped manifest is unchanged and tests assert that);
+      - browser harness: **21 screenshots** + `verification.json` under
+        `docs/screenshots/productivity-update/` (Save & Close, multi-tab +
+        destination, workspace switcher and overview, session list/create/
+        preview/restore, bookmark preview and results, palette + search,
+        keyboard settings, statistics, English, Spanish, language settings,
+        responsive 768/420 in Spanish, panel features) — zero console
+        errors, no horizontal overflow at any tested width;
+      - docs: README feature set, CHANGELOG `[Unreleased]` (the
+        Productivity Update is unpublished), this ROADMAP, AGENTS
+        architecture notes and `docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md`
+        (all owner boxes unchecked);
+      - `npm run build` + `npm run package` → `release/CofreTabs-v1.4.0.zip`
+        + SHA-256 (version bumped to **1.4.0** on owner instruction for the
+        three-phase release).
+
+**Batch status: complete and released as v1.4.0** (commit + tag + GitHub
+Release published under explicit owner instruction on 29 December 2026).
+Manual owner acceptance of Tasks 017–027 remains pending
+(`docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md`).
 
 ## Future tasks
 
 No future roadmap features are marked complete. Encryption, passkeys, Ghost
-Mode, hidden folders, workspaces, languages, and unrelated redesigns remain
-out of scope for these batches. (Nested folders, tags and custom folder
-icons were delivered by Tasks 007/008/16.1 above and are no longer pending.)
+Mode, hidden folders and unrelated redesigns remain out of scope for these
+batches. (Nested folders, tags, custom folder icons, workspaces, sessions,
+bookmark import, the command palette, shortcuts, statistics and bilingual
+support were delivered by Tasks 007–027 above and are no longer pending.)

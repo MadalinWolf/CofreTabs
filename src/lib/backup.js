@@ -12,6 +12,9 @@
  *    optional appearance snapshot. v1 files import unchanged (missing fields
  *    normalize to safe defaults); v2 files are rejected by older builds with
  *    a clear "newer version" error instead of silently dropping data.
+ *  - v3 (Productivity Update): adds workspaces (+ memberships), browsing
+ *    sessions, language preference, internal shortcuts and local activity
+ *    counters. v1/v2 files still import unchanged; older builds reject v3.
  */
 import { classifyUrl, normalizeHostname } from './domain.js';
 import { cleanFolderName, cleanNote, cleanText, normalizeFavicon, MAX_TITLE } from './sanitize.js';
@@ -20,13 +23,20 @@ import { normalizeFolderColor, normalizeFolderEmoji, normalizeFolderIcon } from 
 import { normalizeTagName, sanitizeHierarchy, validateSmartDefinition, READING_STATUSES } from './organize.js';
 import { normalizeAccentMap, DENSITIES } from './appearance.js';
 import { normalizeTheme } from './theme.js';
+import {
+  MAX_SESSION_ENTRIES,
+  normalizeSessionInput,
+  validateShortcutMap,
+} from './productivity.js';
 
 export const BACKUP_FORMAT = 'cofretabs-backup';
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 export const MAX_IMPORT_TABS = 100_000;
 export const MAX_IMPORT_FOLDERS = 10_000;
 export const MAX_IMPORT_TAGS = 5_000;
 export const MAX_IMPORT_SMART_FOLDERS = 500;
+export const MAX_IMPORT_WORKSPACES = 500;
+export const MAX_IMPORT_SESSIONS = 5_000;
 export const MAX_BACKUP_TEXT_LENGTH = 80 * 1024 * 1024;
 
 export class BackupError extends Error {
@@ -55,6 +65,11 @@ export function buildBackup({
   tabs,
   tags = [],
   smartFolders = [],
+  workspaces = [],
+  sessions = [],
+  language = 'auto',
+  shortcuts = {},
+  activity = {},
   appearance = null,
   appVersion = '1.0.0',
   exportedAt = new Date().toISOString(),
@@ -63,6 +78,8 @@ export function buildBackup({
   const tabList = Array.isArray(tabs) ? tabs : [];
   const tagList = Array.isArray(tags) ? tags : [];
   const smartList = Array.isArray(smartFolders) ? smartFolders : [];
+  const workspaceList = Array.isArray(workspaces) ? workspaces : [];
+  const sessionList = Array.isArray(sessions) ? sessions : [];
 
   return {
     format: BACKUP_FORMAT,
@@ -80,7 +97,21 @@ export function buildBackup({
       folders: folderList.length,
       tags: tagList.length,
       smartFolders: smartList.length,
+      workspaces: workspaceList.length,
+      sessions: sessionList.length,
     },
+    // Productivity preferences (Task024/025/026).
+    language: ['auto', 'en', 'es'].includes(language) ? language : 'auto',
+    shortcuts: validateShortcutMap(shortcuts && typeof shortcuts === 'object' ? shortcuts : {}).shortcuts,
+    activity:
+      activity && typeof activity === 'object' && !Array.isArray(activity)
+        ? Object.fromEntries(
+            ['sessionsSaved', 'sessionsRestored', 'tabsSavedBulk', 'bookmarksImported'].map((key) => [
+              key,
+              Number(activity[key]) || 0,
+            ]),
+          )
+        : {},
     // Appearance snapshot (optional): restored only by a "replace" import.
     appearance: normalizeAppearance(appearance),
     folders: folderList.map((folder) => ({
@@ -112,6 +143,31 @@ export function buildBackup({
       match: def.match === 'any' ? 'any' : 'all',
       conditions: Array.isArray(def.conditions) ? def.conditions : [],
       createdAt: safeTimestamp(def.createdAt, Date.now()),
+    })),
+    workspaces: workspaceList.map((workspace) => ({
+      id: typeof workspace.id === 'string' ? cleanText(workspace.id, 200) : '',
+      name: cleanText(workspace.name, 60),
+      description: cleanText(workspace.description || '', 300),
+      color: normalizeFolderColor(workspace.color),
+      emoji: normalizeFolderEmoji(workspace.emoji),
+      icon: normalizeFolderIcon(workspace.icon),
+      tabIds: Array.isArray(workspace.tabIds)
+        ? workspace.tabIds.filter((id) => typeof id === 'string').slice(0, 10_000)
+        : [],
+      folderIds: Array.isArray(workspace.folderIds)
+        ? workspace.folderIds.filter((id) => typeof id === 'string').slice(0, 10_000)
+        : [],
+      createdAt: safeTimestamp(workspace.createdAt, Date.now()),
+      updatedAt: safeTimestamp(workspace.updatedAt, Date.now()),
+    })),
+    sessions: sessionList.map((session) => ({
+      id: typeof session.id === 'string' ? cleanText(session.id, 200) : '',
+      name: cleanText(session.name, 80),
+      description: cleanText(session.description || '', 500),
+      workspaceId: typeof session.workspaceId === 'string' && session.workspaceId ? session.workspaceId : null,
+      entries: (Array.isArray(session.entries) ? session.entries : []).slice(0, MAX_SESSION_ENTRIES),
+      createdAt: safeTimestamp(session.createdAt, Date.now()),
+      updatedAt: safeTimestamp(session.updatedAt, Date.now()),
     })),
     tabs: tabList.map((entry) => ({
       id: entry.id,
@@ -225,6 +281,20 @@ export function normalizeBackupData(input) {
       'TOO_MANY_SMART_FOLDERS',
       `The backup contains more than ${MAX_IMPORT_SMART_FOLDERS.toLocaleString()} smart folders.`,
     );
+  }
+  const rawWorkspaces = input.workspaces === undefined ? [] : input.workspaces;
+  if (!Array.isArray(rawWorkspaces)) {
+    throw new BackupError('INVALID_BACKUP', 'The backup workspaces field is not an array.');
+  }
+  if (rawWorkspaces.length > MAX_IMPORT_WORKSPACES) {
+    throw new BackupError('TOO_MANY_WORKSPACES', 'The backup contains too many workspaces.');
+  }
+  const rawSessions = input.sessions === undefined ? [] : input.sessions;
+  if (!Array.isArray(rawSessions)) {
+    throw new BackupError('INVALID_BACKUP', 'The backup sessions field is not an array.');
+  }
+  if (rawSessions.length > MAX_IMPORT_SESSIONS) {
+    throw new BackupError('TOO_MANY_SESSIONS', 'The backup contains too many sessions.');
   }
 
   const now = Date.now();
@@ -389,11 +459,89 @@ export function normalizeBackupData(input) {
     });
   });
 
+  // ---- workspaces (Task019): ids preserved, membership as raw references
+  const workspaces = [];
+  const seenWorkspaceIds = new Set();
+  rawWorkspaces.forEach((raw, index) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const name = cleanText(String(raw.name ?? ''), 60).trim();
+    if (!name) return; // invalid workspaces are skipped, never fatal
+    let id = typeof raw.id === 'string' ? cleanText(raw.id, 200) : '';
+    if (!id || seenWorkspaceIds.has(id)) {
+      id = `imported-workspace-${index}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    seenWorkspaceIds.add(id);
+    const createdAt = safeTimestamp(raw.createdAt, now);
+    workspaces.push({
+      id,
+      name,
+      description: cleanText(String(raw.description ?? ''), 300),
+      color: normalizeFolderColor(raw.color),
+      emoji: normalizeFolderEmoji(raw.emoji),
+      icon: normalizeFolderIcon(raw.icon),
+      tabIds: Array.isArray(raw.tabIds)
+        ? [...new Set(raw.tabIds.filter((value) => typeof value === 'string' && value))].slice(0, 10_000)
+        : [],
+      folderIds: Array.isArray(raw.folderIds)
+        ? [...new Set(raw.folderIds.filter((value) => typeof value === 'string' && value))].slice(0, 10_000)
+        : [],
+      createdAt,
+      updatedAt: safeTimestamp(raw.updatedAt, createdAt),
+    });
+  });
+
+  // ---- sessions (Task020): URL snapshots, invalid ones skipped ----------
+  const sessions = [];
+  const seenSessionIds = new Set();
+  rawSessions.forEach((raw, index) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const normalized = normalizeSessionInput({
+      name: raw.name,
+      description: raw.description,
+      workspaceId: raw.workspaceId,
+      entries: raw.entries,
+    });
+    if (!normalized.ok) return; // a single bad session never aborts the import
+    let id = typeof raw.id === 'string' ? cleanText(raw.id, 200) : '';
+    if (!id || seenSessionIds.has(id)) {
+      id = `imported-session-${index}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    seenSessionIds.add(id);
+    const createdAt = safeTimestamp(raw.createdAt, now);
+    sessions.push({
+      id,
+      ...normalized.session,
+      createdAt,
+      updatedAt: safeTimestamp(raw.updatedAt, createdAt),
+    });
+  });
+
+  // ---- productivity preferences (Tasks 024/025/026) ---------------------
+  const language = ['auto', 'en', 'es'].includes(input.language) ? input.language : 'auto';
+  const shortcuts =
+    input.shortcuts && typeof input.shortcuts === 'object' && !Array.isArray(input.shortcuts)
+      ? validateShortcutMap(input.shortcuts).shortcuts
+      : {};
+  const activity =
+    input.activity && typeof input.activity === 'object' && !Array.isArray(input.activity)
+      ? Object.fromEntries(
+          ['sessionsSaved', 'sessionsRestored', 'tabsSavedBulk', 'bookmarksImported'].map((key) => [
+            key,
+            Number(input.activity[key]) || 0,
+          ]),
+        )
+      : {};
+
   return {
     folders,
     tabs,
     tags,
     smartFolders,
+    workspaces,
+    sessions,
+    language,
+    shortcuts,
+    activity,
     appearance: normalizeAppearance(input.appearance),
     meta: {
       schemaVersion,

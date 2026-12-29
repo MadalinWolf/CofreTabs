@@ -1,15 +1,16 @@
-# Backup format (schema v2)
+# Backup format (schema v3)
 
 CofreTabs exports plain UTF-8 JSON. The file is created locally by the library
 page and downloaded through the browser; nothing is uploaded.
 
 **Schema history:** v1 was the original flat format (tabs + folders with
-color/emoji). **v2** (Organization Update) adds folder hierarchy/order/pins/
-icons, tags and their associations, reading metadata, smart-folder definitions
-and an optional appearance snapshot. v1 files import unchanged — every new
-field has a safe default — and files with a schema newer than the running
-build are rejected with `INCOMPATIBLE_SCHEMA` instead of being partially
-loaded.
+color/emoji). v2 (Organization Update) added folder hierarchy/order/pins/
+icons, tags and their associations, reading metadata, smart-folder
+definitions and an optional appearance snapshot. **v3** (Productivity
+Update) adds workspaces, browsing sessions, language, internal shortcuts and
+local activity counters. v1 and v2 files import unchanged — every new field
+has a safe default — and files newer than the running build are rejected
+with `INCOMPATIBLE_SCHEMA` instead of being partially loaded.
 
 ```json
 {
@@ -17,7 +18,7 @@ loaded.
   "schemaVersion": 2,
   "app": {
     "name": "CofreTabs",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "studio": "MadalinWolf"
   },
   "exportedAt": "2026-12-29T12:00:00.000Z",
@@ -107,7 +108,7 @@ loaded.
 | Field | Required | Notes |
 | --- | --- | --- |
 | `format` | Recommended | If present, must be exactly `cofretabs-backup`. A missing value is tolerated for hand-written files. |
-| `schemaVersion` | **Yes** | Positive integer. Supported: **1 and 2** (v1 imports with defaults for the new fields). Versions greater than 2 are rejected with `INCOMPATIBLE_SCHEMA`. |
+| `schemaVersion` | **Yes** | Positive integer. Supported: **1, 2 and 3** (older files import with defaults for newer fields). Versions greater than 3 are rejected with `INCOMPATIBLE_SCHEMA`. |
 | `app` | No | Informational only; ignored on import. |
 | `exportedAt` | No | Informational ISO string; stored in import metadata only. |
 | `counts` | No | Informational; recomputed on import. |
@@ -116,6 +117,11 @@ loaded.
 | `tags` | No | Array, defaults to `[]`. Maximum 5,000. |
 | `smartFolders` | No | Array of definitions, defaults to `[]`. Maximum 500. |
 | `appearance` | No | `{ theme, accents, density }`. Restored **only** by a `replace` import; ignored on merge. |
+| `workspaces` | No | Array of workspace records, defaults to `[]`. Maximum 500. |
+| `sessions` | No | Array of browsing-session snapshots, defaults to `[]`. Maximum 5,000. |
+| `language` | No | `auto` / `en` / `es`. Restored fully by `replace`; a merge only fills it when unset. |
+| `shortcuts` | No | Internal keyboard-shortcut map (validated; browser-managed shortcuts are not portable). |
+| `activity` | No | Local activity counters (`sessionsSaved`, `sessionsRestored`, `tabsSavedBulk`, `bookmarksImported`). |
 
 The whole file is limited to 80 MiB of text.
 
@@ -163,6 +169,31 @@ association (never fatal, never affects the tab itself).
 
 On **merge**, only definitions whose ids are not already stored are appended;
 on **replace**, the stored list is replaced by the file's list.
+
+## Productivity fields (v3)
+
+### Workspaces
+
+`workspaces[]` records hold `{ id, name, description, color, emoji, icon,
+tabIds[], folderIds[], createdAt, updatedAt }`. Membership arrays contain
+**raw ids from the same file**; the importer remaps them to the ids of the
+records it actually stored (tabs are matched by URL when a row was skipped as
+a duplicate). Unknown references are dropped — never fatal.
+
+### Sessions
+
+`sessions[]` records hold `{ id, name, description, workspaceId, entries[],
+createdAt, updatedAt }` where each entry is
+`{ url, title, pinned, active, windowIndex }`. Invalid entries (non-http
+schemes) are dropped; a session with no valid entries is skipped. The
+`workspaceId` reference is remapped like workspace membership. Sessions are
+URL snapshots only — no cookies, credentials or page state.
+
+### Preferences
+
+`language`, `shortcuts` and `activity` follow the appearance rule: a
+**replace** import restores them, a **merge** import only fills keys that are
+not set yet, so importing can never silently rewrite current preferences.
 
 ## Tab fields
 

@@ -27,7 +27,7 @@ Web Store.
    tile if desired. Do not show personal browsing data.
 4. Verify the privacy policy URL is live if you provide one. The bundled page is
    also reachable from the library footer.
-5. Create a public support/contact URL or use <https://madwolfstudios.com/cofretabs>.
+5. Create a public support/contact URL or use <https://madwolfstudios.com/projects/cofretabs>.
 6. Donation URL is configured as GitHub Sponsors
    (<https://github.com/sponsors/MadalinWolf>). If it ever changes, replace it
    everywhere only with a verified destination.
@@ -54,9 +54,9 @@ Web Store.
 
 **Language:** English
 
-**Homepage:** <https://madwolfstudios.com/cofretabs> (confirm it is live before submit)
+**Homepage:** <https://madwolfstudios.com/projects/cofretabs> (confirm it is live before submit)
 
-**Support:** <https://madwolfstudios.com/cofretabs> or the GitHub issues URL once public.
+**Support:** <https://madwolfstudios.com/projects/cofretabs> or the GitHub issues URL once public.
 
 ### Permission justifications
 
@@ -106,7 +106,7 @@ are packaged in the extension.
 ## Privacy policy URL
 
 If a public URL is required, publish the contents of `docs/PRIVACY.md` (or the
-bundled page) at a stable URL such as `https://madwolfstudios.com/cofretabs/privacy`
+bundled page) at a stable URL such as `https://madwolfstudios.com/projects/cofretabs/privacy`
 **only after the owner confirms that URL exists**. Do not submit a guessed URL.
 
 The extension also bundles `src/library/privacy.html`, linked from the library

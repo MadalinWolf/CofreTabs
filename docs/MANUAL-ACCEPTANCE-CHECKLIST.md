@@ -1,5 +1,22 @@
 # CofreTabs — Combined Manual Acceptance Checklist (Tasks 001–016)
 
+> ## ✅ OWNER ACCEPTANCE RECORDED — 29 December 2026
+>
+> The owner personally installed and tested the combined Personalization and
+> Organization updates: **Tasks tested: 001–016 · Passed: 161/161 · Failed: 0 ·
+> Pending: 0 · Bug reports: none · Owner approval: GRANTED** for the
+> functionality of Tasks 001–016.
+>
+> The per-item checkboxes below are preserved unchanged as the historical
+> record of what the checklist covered; the summary above reflects the
+> owner's approved acceptance report. Automated verification (178 tests,
+> build, packaging, browser captures) remains recorded separately in the
+> batch reports and ROADMAP.md. Publication of these phases occurred only
+> under separate explicit owner instruction (v1.3.0).
+>
+> New-productivity acceptance lives in
+> [`docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md`](PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md).
+
 **For:** the project owner (MadalinWolf)
 **Scope:** Personalization Update (Tasks 001–006) **and** Organization Update
 (Tasks 007–016), including the outstanding Personalization items (Task 16.1).

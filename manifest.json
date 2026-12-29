@@ -2,12 +2,13 @@
   "manifest_version": 3,
   "name": "CofreTabs",
   "short_name": "CofreTabs",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Your tabs. Your vault. Your device. A retro, local-only tab vault with no accounts and no cloud.",
   "author": "MadalinWolf",
-  "homepage_url": "https://madwolfstudios.com/cofretabs",
+  "homepage_url": "https://madwolfstudios.com/projects/cofretabs",
   "minimum_chrome_version": "102",
   "permissions": ["activeTab", "scripting"],
+  "optional_permissions": ["tabs", "bookmarks"],
   "action": {
     "default_title": "Open CofreTabs",
     "default_icon": {

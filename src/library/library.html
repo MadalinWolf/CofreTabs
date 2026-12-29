@@ -50,12 +50,51 @@
             <span class="nav-label">FOLDERS</span>
             <span class="nav-count" id="nav-count-folders">0</span>
           </button>
+          <button class="nav-item" type="button" data-view="sessions">
+            <span class="nav-prompt" aria-hidden="true">&gt;</span>
+            <span class="nav-label" data-i18n="nav_sessions">SESSIONS</span>
+            <span class="nav-count" id="nav-count-sessions">0</span>
+          </button>
+          <button class="nav-item" type="button" data-view="stats">
+            <span class="nav-prompt" aria-hidden="true">&gt;</span>
+            <span class="nav-label" data-i18n="nav_stats">STATS</span>
+          </button>
           <button class="nav-item" type="button" data-view="trash">
             <span class="nav-prompt" aria-hidden="true">&gt;</span>
             <span class="nav-label">TRASH</span>
             <span class="nav-count" id="nav-count-trash">0</span>
           </button>
         </nav>
+
+        <section class="side-section" id="keyboard-section" aria-labelledby="side-keyboard-title">
+          <div class="side-head">
+            <h2 id="side-keyboard-title" data-i18n="kb_section">KEYBOARD</h2>
+            <button class="side-new-folder" type="button" id="kb-reset" title="Reset shortcuts" aria-label="Reset all keyboard shortcuts" data-i18n-attr="title:kb_reset;aria-label:kb_reset">
+              <span aria-hidden="true">&#8635;</span>
+            </button>
+          </div>
+          <div class="kb-list" id="kb-list" role="list"></div>
+          <p class="accent-status" id="kb-hint" data-i18n="kb_hint">Shortcuts work inside CofreTabs and never fire while you are typing.</p>
+          <button class="side-link kb-link" type="button" id="kb-browser" data-i18n="kb_browser_link">BROWSER SHORTCUT SETTINGS</button>
+        </section>
+
+        <section class="side-section" id="workspace-section" aria-labelledby="side-workspace-title">
+          <div class="side-head">
+            <h2 id="side-workspace-title" data-i18n="workspace_section">WORKSPACE</h2>
+            <button class="side-new-folder" type="button" id="btn-workspace-new" title="New workspace" aria-label="Create a new workspace">
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+          <select id="workspace-select" class="theme-select" aria-label="Active workspace">
+            <option value="" data-i18n="workspace_all">All workspaces</option>
+          </select>
+          <div class="workspace-actions" id="workspace-actions" hidden>
+            <button class="btn btn-ghost btn-small" type="button" id="btn-workspace-edit" data-i18n="edit">EDIT</button>
+            <button class="btn btn-ghost btn-small" type="button" id="btn-workspace-folders" data-i18n="workspace_folders_btn">FOLDERS</button>
+            <button class="btn btn-ghost btn-small" type="button" id="btn-workspace-delete" data-i18n="delete">DELETE</button>
+          </div>
+          <p class="accent-status" id="workspace-hint" data-i18n="workspace_hint">All saved pages are visible. Pick a workspace to focus on one project.</p>
+        </section>
 
         <section class="side-section" id="pinned-section" aria-labelledby="side-pinned-title" hidden>
           <div class="side-head">
@@ -94,12 +133,29 @@
           <div class="smart-list" id="smart-list"></div>
         </section>
 
+        <section class="side-section" aria-labelledby="side-language-title">
+          <div class="side-head">
+            <h2 id="side-language-title" data-i18n="language_section">LANGUAGE</h2>
+          </div>
+          <label class="theme-field">
+            <span class="theme-label" data-i18n="language_label">INTERFACE LANGUAGE</span>
+            <select id="language-select" class="theme-select" aria-label="Interface language">
+              <option value="auto" data-i18n="lang_auto">System language</option>
+              <option value="en" data-i18n="lang_en">English</option>
+              <option value="es" data-i18n="lang_es">Español</option>
+            </select>
+          </label>
+          <p class="accent-status" id="language-hint" data-i18n="language_hint">Applies to the library immediately; the panel picks it up next time it opens.</p>
+        </section>
+
         <section class="side-section data-section" aria-labelledby="side-data-title">
           <div class="side-head">
             <h2 id="side-data-title">VAULT DATA</h2>
           </div>
           <button class="btn btn-ghost btn-block" type="button" id="btn-export">EXPORT BACKUP</button>
           <button class="btn btn-ghost btn-block" type="button" id="btn-import">IMPORT BACKUP</button>
+          <button class="btn btn-ghost btn-block" type="button" id="btn-multi-save" data-i18n="multi_open">SAVE MULTIPLE</button>
+          <button class="btn btn-ghost btn-block" type="button" id="btn-bookmark-import" data-i18n="bm_open">IMPORT BOOKMARKS</button>
           <a class="side-link" href="privacy.html">PRIVACY POLICY</a>
           <label class="theme-field">
             <span class="theme-label">THEME</span>
@@ -187,7 +243,7 @@
           <div class="storage-line" id="storage-line">0 saved · 0 folders</div>
           <div class="local-line"><span class="dot" aria-hidden="true">●</span> LOCAL ONLY · NO CLOUD</div>
           <div class="studio-line">
-            <span id="version-label">v1.3.0</span> ·
+            <span id="version-label">v1.4.0</span> ·
             <span>MADALINWOLF</span>
           </div>
         </footer>
@@ -213,6 +269,14 @@
                 spellcheck="false"
               />
             </div>
+            <button
+              class="icon-btn"
+              type="button"
+              id="btn-palette"
+              title="Command palette (Ctrl+Shift+K)"
+              aria-label="Open the command palette"
+              data-i18n-attr="title:palette_btn_title;aria-label:palette_btn_title"
+            >&#9000;</button>
             <div class="view-toggles" role="group" aria-label="Layout controls">
               <button
                 class="icon-btn"
@@ -583,6 +647,290 @@
           <button class="btn btn-primary" type="submit" id="smart-submit">&gt; SAVE SMART FOLDER</button>
         </div>
       </form>
+    </dialog>
+
+    <!-- Save multiple tabs (Task 018) -->
+    <dialog class="dialog" id="dialog-multi" aria-labelledby="dialog-multi-title">
+      <form method="dialog" class="dialog-body" id="form-multi" novalidate>
+        <div class="dialog-head">
+          <h2 id="dialog-multi-title" data-i18n="multi_title">SAVE MULTIPLE TABS</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="multi_hint">Pick the open tabs you want to keep. Saving never closes anything unless you choose SAVE &amp; CLOSE.</p>
+
+        <div class="permission-block" id="multi-permission" hidden>
+          <p id="multi-permission-text" data-i18n="multi_permission_needed">Reading tab titles and URLs needs the optional “tabs” permission, requested only when you use this feature.</p>
+          <button class="btn btn-primary" type="button" id="multi-permission-grant" data-i18n="multi_permission_grant">ALLOW TAB ACCESS</button>
+          <p class="dialog-hint" id="multi-permission-denied" hidden data-i18n="multi_permission_denied">Permission declined. Everything else in CofreTabs keeps working — you can retry any time.</p>
+        </div>
+
+        <div id="multi-body" hidden>
+          <div class="multi-toolbar">
+            <button class="btn btn-ghost btn-small" type="button" id="multi-select-window" data-i18n="multi_select_window">SELECT WINDOW</button>
+            <button class="btn btn-ghost btn-small" type="button" id="multi-select-all" data-i18n="multi_select_all">SELECT ALL</button>
+            <button class="btn btn-ghost btn-small" type="button" id="multi-select-none" data-i18n="multi_select_none">NONE</button>
+            <span class="bulk-count" id="multi-count">0 selected</span>
+          </div>
+          <p class="dialog-hint" id="multi-note" hidden></p>
+          <div class="multi-list" id="multi-list" role="group" aria-label="Open tabs"></div>
+
+          <div class="field-split">
+            <label class="field">
+              <span class="field-label" data-i18n="multi_destination">DESTINATION</span>
+              <select id="multi-destination" aria-label="Destination for saved tabs">
+                <option value="auto" data-i18n="dest_auto">Automatic domain folders</option>
+              </select>
+            </label>
+            <label class="checkbox-row field-check" id="multi-close-dups-wrap">
+              <input type="checkbox" id="multi-close-dups" />
+              <span data-i18n="multi_close_dups">Also close tabs that are already saved</span>
+            </label>
+          </div>
+          <label class="field" id="multi-new-folder-wrap" hidden>
+            <span class="field-label" data-i18n="multi_new_folder">NEW FOLDER NAME</span>
+            <input id="multi-new-folder" type="text" maxlength="60" placeholder="e.g. Research" />
+          </label>
+        </div>
+
+        <div class="multi-results" id="multi-results" hidden role="status" aria-live="polite"></div>
+
+        <p class="form-error" id="multi-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-ghost" type="button" id="multi-save" data-i18n="multi_save">SAVE SELECTED</button>
+          <button class="btn btn-primary" type="button" id="multi-save-close" data-i18n="multi_save_close">SAVE &amp; CLOSE</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Workspace editor (Task 019) -->
+    <dialog class="dialog" id="dialog-workspace" aria-labelledby="dialog-workspace-title">
+      <form method="dialog" class="dialog-body" id="form-workspace" novalidate>
+        <div class="dialog-head">
+          <h2 id="dialog-workspace-title" data-i18n="workspace_new_title">NEW WORKSPACE</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="workspace_dialog_hint">Workspaces group pages and folders by project. They reference your existing records — nothing is copied or moved.</p>
+        <label class="field">
+          <span class="field-label" data-i18n="workspace_name">NAME</span>
+          <input id="workspace-name" type="text" maxlength="60" required />
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="workspace_description">DESCRIPTION <span class="optional" data-i18n="optional">(optional)</span></span>
+          <textarea id="workspace-description" rows="2" maxlength="300"></textarea>
+        </label>
+        <div class="field-split">
+          <label class="field">
+            <span class="field-label" data-i18n="workspace_color">COLOR</span>
+            <input id="workspace-color" type="color" value="#39ff72" />
+          </label>
+          <label class="field">
+            <span class="field-label" data-i18n="workspace_emoji">EMOJI <span class="optional" data-i18n="optional">(optional)</span></span>
+            <input id="workspace-emoji" type="text" maxlength="8" placeholder="🎮" autocomplete="off" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label" data-i18n="workspace_icon">GRAPHICAL ICON</span>
+          <select id="workspace-icon" aria-label="Workspace icon"></select>
+        </label>
+        <p class="form-error" id="workspace-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="submit" id="workspace-submit" data-i18n="save">SAVE</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Folder membership for the active workspace (Task 019) -->
+    <dialog class="dialog" id="dialog-workspace-folders" aria-labelledby="ws-folders-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="ws-folders-title" data-i18n="workspace_folders_title">WORKSPACE FOLDERS</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="workspace_folders_hint">Checked folders (and everything inside them) belong to this workspace. Unchecking removes only the workspace reference — never the folder or its pages.</p>
+        <div class="multi-list" id="workspace-folder-list" role="group" aria-label="Folders"></div>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="button" id="workspace-folders-save" data-i18n="save">SAVE</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Save a browsing session (Task 020) -->
+    <dialog class="dialog" id="dialog-session-save" aria-labelledby="dialog-session-save-title">
+      <form method="dialog" class="dialog-body" id="form-session-save" novalidate>
+        <div class="dialog-head">
+          <h2 id="dialog-session-save-title" data-i18n="session_save_title">SAVE SESSION</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="session_hint">A session stores page titles and URLs only — never cookies, logins or form contents. Restoring opens the pages, not their saved state.</p>
+        <label class="field">
+          <span class="field-label" data-i18n="session_name">SESSION NAME</span>
+          <input id="session-name" type="text" maxlength="80" required />
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="session_description">DESCRIPTION <span class="optional" data-i18n="optional">(optional)</span></span>
+          <textarea id="session-description" rows="2" maxlength="500"></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="session_workspace">WORKSPACE</span>
+          <select id="session-workspace" aria-label="Workspace for this session">
+            <option value="" data-i18n="workspace_none_option">None</option>
+          </select>
+        </label>
+        <p class="dialog-hint" id="session-entries-count"></p>
+        <label class="checkbox-row field-check" id="session-close-wrap" hidden>
+          <input type="checkbox" id="session-close-tabs" />
+          <span data-i18n="session_close_tabs">Close these tabs after the session is saved</span>
+        </label>
+        <p class="form-error" id="session-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="submit" id="session-save-submit" data-i18n="session_save_btn">SAVE SESSION</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Edit session contents (Task 020) -->
+    <dialog class="dialog" id="dialog-session-edit" aria-labelledby="dialog-session-edit-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="dialog-session-edit-title" data-i18n="session_edit_title">EDIT SESSION</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <label class="field">
+          <span class="field-label" data-i18n="session_name">SESSION NAME</span>
+          <input id="session-edit-name" type="text" maxlength="80" />
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="session_description">DESCRIPTION</span>
+          <textarea id="session-edit-description" rows="2" maxlength="500"></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="session_workspace">WORKSPACE</span>
+          <select id="session-edit-workspace" aria-label="Workspace for this session">
+            <option value="" data-i18n="workspace_none_option">None</option>
+          </select>
+        </label>
+        <div class="field">
+          <span class="field-label" data-i18n="session_entries">PAGES</span>
+          <div class="multi-list" id="session-edit-entries" role="group" aria-label="Session pages"></div>
+        </div>
+        <p class="form-error" id="session-edit-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="button" id="session-edit-submit" data-i18n="save">SAVE</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Restore a session (Task 021) -->
+    <dialog class="dialog" id="dialog-session-restore" aria-labelledby="dialog-session-restore-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="dialog-session-restore-title" data-i18n="session_restore_title">RESTORE SESSION</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" id="session-restore-count"></p>
+        <div class="field">
+          <span class="field-label" data-i18n="session_entries">PAGES</span>
+          <div class="multi-list" id="session-restore-entries" role="group" aria-label="Pages to restore"></div>
+        </div>
+        <div class="field-split">
+          <label class="field">
+            <span class="field-label" data-i18n="session_dest">DESTINATION</span>
+            <select id="session-restore-dest" aria-label="Where to open the pages">
+              <option value="current" data-i18n="session_dest_current">Current window</option>
+              <option value="new" data-i18n="session_dest_new">New window</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label" data-i18n="session_dups">ALREADY OPEN</span>
+            <select id="session-restore-dups" aria-label="Handling of pages that are already open">
+              <option value="skip" data-i18n="session_dup_skip">Skip them</option>
+              <option value="focus" data-i18n="session_dup_focus">Focus existing tab</option>
+              <option value="copy" data-i18n="session_dup_copy">Open another copy</option>
+            </select>
+          </label>
+        </div>
+        <div class="multi-results" id="session-restore-results" hidden role="status" aria-live="polite"></div>
+        <p class="form-error" id="session-restore-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="button" id="session-restore-submit" data-i18n="session_restore_btn">RESTORE</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Bookmark import (Task 022) -->
+    <dialog class="dialog" id="dialog-bookmarks" aria-labelledby="dialog-bookmarks-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="dialog-bookmarks-title" data-i18n="bm_title">IMPORT BOOKMARKS</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="bm_hint">Bring your browser's bookmarks into CofreTabs. Your original bookmarks are never modified — this is an import, not a sync.</p>
+
+        <div class="multi-toolbar">
+          <label class="btn btn-ghost" for="bm-file" data-i18n="bm_file_btn">CHOOSE HTML FILE</label>
+          <input type="file" id="bm-file" accept=".html,.htm,text/html" class="bm-file-input" />
+          <button class="btn btn-ghost" type="button" id="bm-browser" data-i18n="bm_browser_btn">IMPORT FROM BROWSER</button>
+        </div>
+        <p class="dialog-hint" id="bm-browser-note" data-i18n="bm_browser_note">Direct import asks for the optional bookmarks permission, only when you press this button.</p>
+        <p class="form-error" id="bm-error" role="alert" hidden></p>
+
+        <div id="bm-preview" hidden>
+          <p class="dialog-hint" id="bm-counts"></p>
+          <div class="multi-toolbar">
+            <button class="btn btn-ghost btn-small" type="button" id="bm-select-all" data-i18n="multi_select_all">SELECT ALL</button>
+            <button class="btn btn-ghost btn-small" type="button" id="bm-select-none" data-i18n="multi_select_none">NONE</button>
+            <span class="bulk-count" id="bm-selected"></span>
+          </div>
+          <div class="multi-list" id="bm-tree" role="group" aria-label="Bookmark folders"></div>
+          <label class="field">
+            <span class="field-label" data-i18n="bm_destination">DESTINATION</span>
+            <select id="bm-destination" aria-label="Where to import bookmarks"></select>
+          </label>
+          <label class="field" id="bm-new-folder-wrap" hidden>
+            <span class="field-label" data-i18n="bm_new_folder">NEW ROOT FOLDER NAME</span>
+            <input id="bm-new-folder" type="text" maxlength="60" value="Imported bookmarks" />
+          </label>
+          <p class="dialog-hint" id="bm-dups-note"></p>
+        </div>
+
+        <div class="multi-results" id="bm-results" hidden role="status" aria-live="polite"></div>
+
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="button" id="bm-import-submit" data-i18n="bm_import" disabled>IMPORT</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Command palette (Task 023) -->
+    <dialog class="dialog dialog-palette" id="dialog-palette" aria-labelledby="palette-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="palette-title" data-i18n="palette_title">COFRETABS COMMAND PALETTE</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <input
+          class="palette-input"
+          id="palette-input"
+          type="text"
+          placeholder="Search commands, websites, folders..."
+          data-i18n-attr="placeholder:palette_placeholder;aria-label:palette_placeholder"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-autocomplete="list"
+        />
+        <div class="palette-list" id="palette-list" role="listbox" aria-label="Commands and results"></div>
+        <p class="dialog-hint" id="palette-hint" data-i18n="palette_hint">↑ ↓ to move · Enter to run · Esc to close</p>
+      </div>
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden>

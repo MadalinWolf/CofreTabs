@@ -78,6 +78,45 @@ The official and permanent developer identity is **MadalinWolf**.
 - **Panel drill-down:** `getPanelSnapshot(recent, folder, { folderId })`
   returns a folder-scoped payload (`folderMode`, `path`, `currentFolder`);
   the panel only reads and writes through existing messages.
+
+## Architecture notes (Productivity Update, Tasks 017–027)
+
+- **Storage:** `SCHEMA_VERSION = 3` — guarded, additive `workspaces` and
+  `sessions` stores only; `BACKUP_SCHEMA_VERSION = 3` (v1/v2 import
+  unchanged, newer rejected with `INCOMPATIBLE_SCHEMA`). Preferences live in
+  `meta`: `language`, `shortcuts`, `activity`.
+- **Workspaces reference, never copy:** membership is `tabIds[]`/`folderIds[]`
+  on the workspace record; `workspaceTabIds`/`workspaceFolderIds`
+  (lib/productivity.js) compute the effective scope (folder assignment pulls
+  its subtree; ancestors stay reachable). References are reconciled only on
+  permanent deletion — Trash/restore keeps them.
+- **Sessions are URL snapshots** (`entries[{url,title,pinned,active,
+  windowIndex}]`); restoring never mutates the stored session. Cookies and
+  page state are deliberately not captured.
+- **Tab-closing safety:** closing always happens after the storage write is
+  acknowledged, always targets a fixed tab id (sender's own tab or an id the
+  user selected), and re-validates the URL before closing. Duplicates are
+  never closed implicitly. Multi-tab runs confirm first and warn when a
+  window would lose every tab.
+- **Optional permissions:** `tabs` (titles/URLs for multi-save, session
+  capture and duplicate detection) and `bookmarks` (direct import) are
+  requested only from an explicit user action and only when the feature is
+  used; `chrome.permissions.contains()` is checked before requesting.
+  Nothing else may depend on them.
+- **Command registry:** `src/lib/commands.js` is a whitelist of command ids
+  dispatched to the *existing* validated actions — never a second
+  implementation, never user-supplied code. Shortcuts come from
+  `validateShortcutMap` (browser-reserved combos rejected, conflicts
+  surfaced) and never fire while an input/textarea/contenteditable has focus.
+- **Statistics are derived**, not logged: `computeStats` reads existing
+  records only; `meta.activity` holds four whitelisted counters with a
+  reset that never touches records.
+- **i18n:** `src/lib/i18n.js` owns en/es dictionaries with exact parity.
+  Stable snake_case keys for dynamic strings (`t()`/`tr()`); English-source
+  keys for legacy static markup, applied by `applyLanguage()` at runtime
+  over non-dynamic regions only — user-generated content is never
+  translated. The panel receives `lang` + `strings` via PANEL_INIT and
+  applies them on next open. Error codes map through `errorMessage()`.
 - **Screenshot harnesses** live in `%TEMP%\opencode\` (never committed);
   they load the built `dist/` unpacked in a disposable Playwright Chromium
   profile with demo data only. The shipped manifest must never gain capture

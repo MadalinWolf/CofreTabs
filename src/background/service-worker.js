@@ -15,6 +15,7 @@ import { classifyUrl } from '../lib/domain.js';
 import { isRestrictedPage, parsePageUrl, safeHttpUrlForOpening } from '../lib/url.js';
 import { normalizeTheme } from '../lib/theme.js';
 import { DENSITIES, appearanceVarsFor, normalizeAccentMap, readableOn, THEME_BG } from '../lib/appearance.js';
+import { getDictionary, resolveLanguage } from '../lib/i18n.js';
 import { MSG } from '../lib/messages.js';
 
 const PANEL_SCRIPT = 'src/content/panel.js';
@@ -174,6 +175,10 @@ async function handlePanelInit(sender) {
   const theme = normalizeTheme(storedTheme) ?? 'dark';
   const density = DENSITIES.includes(storedDensity) ? storedDensity : 'comfortable';
   const accents = normalizeAccentMap(storedAccents);
+  // Task 026: the panel receives the resolved language + its dictionary so
+  // the classic content script needs no module imports.
+  const langPref = await vault.getLanguage().catch(() => 'auto');
+  const lang = resolveLanguage(langPref, typeof chrome.i18n?.getUILanguage === 'function' ? chrome.i18n.getUILanguage() : '');
 
   return {
     page: {
@@ -198,6 +203,8 @@ async function handlePanelInit(sender) {
     density,
     accents,
     vars: appearanceVarsFor(theme, accents[theme] ?? null),
+    lang,
+    strings: getDictionary(lang),
     version: chrome.runtime.getManifest().version,
   };
 }
@@ -231,9 +238,63 @@ async function handleSaveTab(sender, payload) {
       note: '',
     });
     await refreshBadge();
-    return result;
+
+    // Task 017 — SAVE & CLOSE. The tab is closed only AFTER the write is
+    // acknowledged, and only the tab that sent the message (its id is fixed
+    // when the message arrived) is ever a candidate. If the page navigated
+    // while saving, it is left open: closing it would destroy a different
+    // page's context. Duplicates are never closed automatically — the panel
+    // offers an explicit CLOSE TAB action instead.
+    let closed = false;
+    let closeError = null;
+    if (payload?.closeAfter === true && !result.duplicate) {
+      try {
+        const target = await chrome.tabs.get(tab.id);
+        const targetUrl = parsePageUrl(target.url || '');
+        if (!targetUrl || targetUrl.href !== requested.href) {
+          closeError = 'CHANGED'; // navigated during the save — stay open
+        } else {
+          await chrome.tabs.remove(tab.id);
+          closed = true;
+        }
+      } catch (error) {
+        // The tab no longer exists: it is already closed (user or script).
+        if (error && error.message && /No tab with id/i.test(error.message)) closed = true;
+        else closeError = 'API';
+      }
+    }
+    return { ...result, closed, closeError };
   } finally {
     inFlightSaves.delete(current.href);
+  }
+}
+
+/**
+ * Closes the tab that sent the message (Task 017, explicit close without
+ * saving). The target is always the sender's own tab — arbitrary tab ids are
+ * never accepted — and the URL must still be a normal http(s) page.
+ */
+async function handleCloseTab(sender) {
+  const tab = sender.tab;
+  if (!tab || typeof tab.id !== 'number') {
+    throw new VaultError('NO_TAB', 'No active tab is available.');
+  }
+  const pageUrl = parsePageUrl(tab.url || '');
+  if (!pageUrl) {
+    throw new VaultError('UNSUPPORTED_PAGE', 'This page cannot be closed by CofreTabs.');
+  }
+  try {
+    const target = await chrome.tabs.get(tab.id);
+    const targetUrl = parsePageUrl(target.url || '');
+    if (!targetUrl || targetUrl.href !== pageUrl.href) {
+      throw new VaultError('STALE_PAGE', 'The page changed — the tab was left open.');
+    }
+    await chrome.tabs.remove(tab.id);
+    return { closed: true };
+  } catch (error) {
+    if (error instanceof VaultError) throw error;
+    if (error && error.message && /No tab with id/i.test(error.message)) return { closed: true };
+    return { closed: false, message: 'The browser refused to close this tab.' };
   }
 }
 
@@ -255,6 +316,7 @@ async function handleOpenLibrary(payload) {
   const params = {};
   if (typeof payload?.folderId === 'string' && payload.folderId) params.folder = payload.folderId;
   if (typeof payload?.view === 'string' && /^[a-z]+$/.test(payload.view)) params.view = payload.view;
+  if (typeof payload?.action === 'string' && /^[a-z-]+$/.test(payload.action)) params.action = payload.action;
   if (typeof payload?.q === 'string' && payload.q.trim()) params.q = payload.q.trim().slice(0, 200);
   await openLibrary(params);
   return { opened: true };
@@ -330,12 +392,19 @@ async function routeMessage(message, sender) {
     case MSG.SAVE_TAB:
       return handleSaveTab(sender, message.payload);
 
+    case MSG.CLOSE_TAB:
+      return handleCloseTab(sender);
+
     case MSG.PANEL_SNAPSHOT: {
       const folderId =
         typeof message.payload?.folderId === 'string' && message.payload.folderId
           ? message.payload.folderId.slice(0, 200)
           : null;
-      const snapshot = await getVault().getPanelSnapshot(5, 60, { folderId });
+      const workspaceId =
+        typeof message.payload?.workspaceId === 'string' && message.payload.workspaceId
+          ? message.payload.workspaceId.slice(0, 200)
+          : null;
+      const snapshot = await getVault().getPanelSnapshot(5, 60, { folderId, workspaceId });
       const snapshotTheme = normalizeTheme(await getVault().getMeta(THEME_META_KEY).catch(() => null)) ?? 'dark';
       return withReadableFolderColors(snapshot, snapshotTheme);
     }

@@ -24,6 +24,7 @@
     OPEN_URL: 'cofre:open-url',
     OPEN_LIBRARY: 'cofre:open-library',
     THEME_CHANGED: 'cofre:theme-changed',
+    CLOSE_TAB: 'cofre:close-tab',
   };
   const THEMES = new Set(['dark', 'light', 'blush', 'obsidian', 'porcelain', 'lavender', 'midnight']);
   const SAVE_MIN_ANIMATION_MS = 360;
@@ -44,10 +45,13 @@
     snapshot: null,
     results: null,
     query: '',
-    version: '1.3.0',
+    version: '1.4.0',
     theme: 'dark',
     density: 'comfortable',
     accentVarKeys: [],
+    lang: 'en',
+    strings: {},
+    workspaceId: null,
     host: null,
     shadow: null,
     panel: null,
@@ -64,6 +68,22 @@
   };
 
   // ---------------------------------------------------------------- utilities
+
+  /**
+   * Panel-side translation (Task 026): the dictionary arrives with the panel
+   * data, so this classic content script needs no module imports. Unknown
+   * keys fall back to the key/English text — never HTML.
+   */
+  function tr(key, params) {
+    let text = state.strings?.[key];
+    if (text === undefined) text = key;
+    if (params) {
+      for (const [name, value] of Object.entries(params)) {
+        text = text.split(`{${name}}`).join(String(value));
+      }
+    }
+    return text;
+  }
 
   function el(tag, props = {}, children = []) {
     const node = document.createElement(tag);
@@ -311,6 +331,11 @@
     state.theme = THEMES.has(data.theme) ? data.theme : 'dark';
     state.density = data.density === 'compact' ? 'compact' : 'comfortable';
     state.accentVars = sanitizePanelVars(data.vars);
+    // Task 026: resolved language + dictionary arrive with the panel data.
+    state.lang = data.lang === 'es' ? 'es' : 'en';
+    state.strings = data.strings && typeof data.strings === 'object' ? data.strings : {};
+    state.workspaceId = null;
+    state.folderId = null;
     state.folderOffset = 0;
     state.previouslyFocused = document.activeElement;
 
@@ -325,11 +350,11 @@
     const closeBtn = el('button', {
       class: 'ct-close',
       type: 'button',
-      'aria-label': 'Close CofreTabs panel',
-      title: 'Close (Esc)',
+      'aria-label': tr('Close CofreTabs panel'),
+      title: tr('Close (Esc)'),
     }, [document.createTextNode('\u00d7')]);
 
-    const brandTitle = el('span', { class: 'ct-title', id: 'ct-panel-title', text: 'COFRETABS' });
+    const brandTitle = el('span', { class: 'ct-title', id: 'ct-panel-title', text: tr('COFRETABS') });
     const versionChip = el('span', { class: 'ct-version', text: `v${state.version}` });
 
     const header = el('header', { class: 'ct-header' }, [
@@ -346,6 +371,11 @@
     ]);
 
     const saveBtn = el('button', { class: 'ct-save-btn', type: 'button', id: 'ct-save-btn' });
+    const saveCloseBtn = el('button', {
+      class: 'ct-save-btn ct-save-close-btn',
+      type: 'button',
+      id: 'ct-save-close-btn',
+    });
     const terminal = el('div', {
       class: 'ct-terminal',
       id: 'ct-terminal',
@@ -357,8 +387,9 @@
     const existingBanner = el('div', { class: 'ct-existing', hidden: true });
 
     const saveSection = el('section', { class: 'ct-section ct-save-section', 'aria-labelledby': 'ct-save-heading' }, [
-      el('h2', { class: 'ct-label', id: 'ct-save-heading', text: 'Save' }),
+      el('h2', { class: 'ct-label', id: 'ct-save-heading', text: tr('Save') }),
       saveBtn,
+      saveCloseBtn,
       terminal,
       existingBanner,
     ]);
@@ -366,13 +397,16 @@
     const pageSection = el(
       'section',
       { class: 'ct-section ct-page-section', 'aria-labelledby': 'ct-page-heading' },
-      [el('h2', { class: 'ct-label', id: 'ct-page-heading', text: 'Detected page' }), pageCard],
+      [el('h2', { class: 'ct-label', id: 'ct-page-heading', text: tr('Detected page') }), pageCard],
     );
 
-    const vaultCount = el('span', { class: 'ct-count', text: '0' });
+    const vaultCount = el('span', { class: 'ct-count', text: tr('0') });
     const vaultHead = el('div', { class: 'ct-vault-head' }, [
-      el('h2', { class: 'ct-label', text: 'Vault' }),
+      el('h2', { class: 'ct-label', text: tr('Vault') }),
       el('span', { class: 'ct-vault-meta' }, [vaultCount, document.createTextNode(' TABS')]),
+      el('button', { class: 'ct-link', type: 'button', 'data-action': 'multi-save' }, [
+        document.createTextNode(tr('multi_open') + ' \u2192'),
+      ]),
       el('button', { class: 'ct-link', type: 'button', 'data-action': 'open-library' }, [
         document.createTextNode('OPEN LIBRARY \u2192'),
       ]),
@@ -381,19 +415,21 @@
     const searchInput = el('input', {
       class: 'ct-search-input',
       type: 'search',
-      placeholder: 'search title, url, folder...',
-      'aria-label': 'Search your vault',
+      placeholder: tr('search title, url, folder...'),
+      'aria-label': tr('Search your vault'),
       autocomplete: 'off',
       spellcheck: 'false',
     });
-    const folderGrid = el('div', { class: 'ct-folders', role: 'group', 'aria-label': 'Vault folders' });
-    const pinnedRow = el('div', { class: 'ct-pinned', role: 'group', 'aria-label': 'Pinned folders', hidden: true });
+    const folderGrid = el('div', { class: 'ct-folders', role: 'group', 'aria-label': tr('Vault folders') });
+    const pinnedRow = el('div', { class: 'ct-pinned', role: 'group', 'aria-label': tr('Pinned folders'), hidden: true });
+    const workspaceRow = el('div', { class: 'ct-workspaces', role: 'group', 'aria-label': tr('Workspaces'), hidden: true });
     const pathBar = el('div', { class: 'ct-path', hidden: true });
     const results = el('div', { class: 'ct-results' });
 
     const vaultSection = el('section', { class: 'ct-section ct-vault-section', 'aria-labelledby': 'ct-vault-heading' }, [
       vaultHead,
-      el('div', { class: 'ct-search' }, [el('span', { class: 'ct-search-prompt', 'aria-hidden': 'true', text: '>' }), searchInput]),
+      el('div', { class: 'ct-search' }, [el('span', { class: 'ct-search-prompt', 'aria-hidden': 'true', text: tr('>') }), searchInput]),
+      workspaceRow,
       pinnedRow,
       pathBar,
       folderGrid,
@@ -403,7 +439,7 @@
 
     const body = el('div', { class: 'ct-body' }, [pageSection, saveSection, vaultSection]);
     const footer = el('footer', { class: 'ct-footer' }, [
-      el('span', { text: 'LOCAL ONLY \u00b7 NO CLOUD' }),
+      el('span', { text: tr('LOCAL ONLY \u00b7 NO CLOUD') }),
       el('span', { text: `v${state.version}` }),
     ]);
 
@@ -427,7 +463,7 @@
     const description = el('p', {
       id: 'ct-panel-desc',
       class: 'ct-sr-only',
-      text: 'CofreTabs panel. Review the detected page and choose Save This Tab to store it in your local vault. Press Escape to close.',
+      text: tr('CofreTabs panel. Review the detected page and choose Save This Tab to store it in your local vault. Press Escape to close.'),
     });
     panel.insertBefore(description, body);
 
@@ -443,6 +479,7 @@
     state.els = {
       closeBtn,
       saveBtn,
+      saveCloseBtn,
       terminal,
       existingBanner,
       pageTitle,
@@ -452,6 +489,7 @@
       searchInput,
       folderGrid,
       pinnedRow,
+      workspaceRow,
       pathBar,
       results,
       srStatus,
@@ -462,10 +500,16 @@
     renderPage();
     renderSaveState();
     renderVault();
-    addTerminalLine('> local vault online. nothing leaves this device.', 'muted');
+    addTerminalLine(tr('> local vault online. nothing leaves this device.'), 'muted');
 
     closeBtn.addEventListener('click', () => closePanel());
-    saveBtn.addEventListener('click', handleSaveClick);
+    saveBtn.addEventListener('click', () => void handleSaveClick(false));
+    saveCloseBtn.addEventListener('click', () => {
+      // Same button, two meanings: close-without-saving when the page is
+      // already stored, save-and-close otherwise (Task 017).
+      if (state.existing) void handleCloseTabClick();
+      else void handleSaveClick(true);
+    });
     panel.addEventListener('click', handlePanelClick);
     searchInput.addEventListener('input', handleSearchInput);
     shadow.addEventListener('keydown', handleKeydown);
@@ -497,7 +541,7 @@
           // Re-read the snapshot so folder colors re-derive for the new theme.
           send({
             type: MSG.PANEL_SNAPSHOT,
-            payload: state.folderId ? { folderId: state.folderId } : undefined,
+            payload: snapshotPayload(),
           })
             .then((response) => {
               if (response && response.ok && response.data) {
@@ -559,7 +603,7 @@
   }
 
   function renderSaveState() {
-    const { saveBtn, existingBanner, saveSection } = state.els;
+    const { saveBtn, saveCloseBtn, existingBanner, saveSection } = state.els;
     if (!saveBtn) return;
 
     saveBtn.replaceChildren();
@@ -568,47 +612,84 @@
     saveBtn.classList.toggle('is-saved', Boolean(state.existing) && !state.busy);
     saveSection.setAttribute('aria-busy', state.busy ? 'true' : 'false');
 
-    const prompt = el('span', { class: 'ct-prompt', 'aria-hidden': 'true', text: '>' });
+    const prompt = el('span', { class: 'ct-prompt', 'aria-hidden': 'true', text: tr('>') });
     const label = el('span', { class: 'ct-save-label' });
-    const cursor = el('span', { class: 'ct-save-cursor', 'aria-hidden': 'true', text: '_' });
+    const cursor = el('span', { class: 'ct-save-cursor', 'aria-hidden': 'true', text: tr('_') });
+
+    const renderSecondary = () => {
+      if (!saveCloseBtn) return;
+      saveCloseBtn.replaceChildren();
+      saveCloseBtn.classList.toggle('is-busy', state.busy);
+      if (state.busy) {
+        saveCloseBtn.disabled = true;
+        saveCloseBtn.setAttribute('aria-label', tr('saving_aria'));
+        saveCloseBtn.append(
+          el('span', { class: 'ct-prompt', 'aria-hidden': 'true', text: tr('>') }),
+          el('span', { class: 'ct-save-label', text: tr('saving') }),
+          el('span', { class: 'ct-save-cursor', 'aria-hidden': 'true', text: tr('_') }),
+        );
+        return;
+      }
+      saveCloseBtn.disabled = false;
+      if (state.existing) {
+        // The page is already stored: the secondary action becomes the
+        // explicit "close without saving another copy" option (Task 017).
+        saveCloseBtn.append(
+          el('span', { class: 'ct-prompt', 'aria-hidden': 'true', text: tr('>') }),
+          el('span', { class: 'ct-save-label', text: tr('close_tab') }),
+        );
+        saveCloseBtn.setAttribute('aria-label', tr('close_tab_aria'));
+        saveCloseBtn.title = tr('close_tab_hint');
+      } else {
+        saveCloseBtn.append(
+          el('span', { class: 'ct-prompt', 'aria-hidden': 'true', text: tr('>') }),
+          el('span', { class: 'ct-save-label', text: tr('save_close') }),
+        );
+        saveCloseBtn.setAttribute('aria-label', tr('save_close_aria'));
+        saveCloseBtn.title = tr('save_close_hint');
+      }
+    };
 
     if (state.busy) {
       label.textContent = 'SAVING...';
       saveBtn.disabled = true;
-      saveBtn.setAttribute('aria-label', 'Saving tab');
+      saveBtn.setAttribute('aria-label', tr('saving_aria'));
       saveBtn.append(prompt, label, cursor);
+      renderSecondary();
       return;
     }
 
     if (state.existing) {
-      label.textContent = 'SAVED';
-      const tick = el('span', { class: 'ct-tick', 'aria-hidden': 'true', text: '\u2713' });
+      label.textContent = tr('saved_label');
+      const tick = el('span', { class: 'ct-tick', 'aria-hidden': 'true', text: tr('\u2713') });
       saveBtn.disabled = true;
-      saveBtn.setAttribute('aria-label', 'This tab is already saved in your vault');
+      saveBtn.setAttribute('aria-label', tr('already_saved_aria'));
       saveBtn.append(prompt, label, tick);
 
       existingBanner.hidden = false;
       const meta = el('div', { class: 'ct-existing-meta' }, [
-        document.createTextNode('Filed under '),
+        document.createTextNode(tr('filed_under') + ' '),
         el('strong', { text: state.existing.folderName || 'Unsorted' }),
         document.createTextNode(` \u00b7 ${timeAgo(state.existing.createdAt)}`),
       ]);
       existingBanner.append(
-        el('div', { class: 'ct-existing-title', text: '[ ALREADY IN VAULT ]' }),
+        el('div', { class: 'ct-existing-title', text: tr('already_in_vault') }),
         meta,
         el('button', { class: 'ct-link', type: 'button', 'data-action': 'open-library-current' }, [
-          document.createTextNode('OPEN IN LIBRARY \u2192'),
+          document.createTextNode(tr('open_in_library') + ' \u2192'),
         ]),
       );
+      renderSecondary();
       return;
     }
 
-    label.textContent = 'SAVE THIS TAB';
+    label.textContent = tr('save_this_tab');
     saveBtn.disabled = false;
-    saveBtn.setAttribute('aria-label', 'Save this tab to your local vault');
+    saveBtn.setAttribute('aria-label', tr('save_aria'));
     saveBtn.append(prompt, label, cursor);
     existingBanner.hidden = true;
     existingBanner.replaceChildren();
+    renderSecondary();
   }
 
   function renderVault() {
@@ -619,6 +700,7 @@
     vaultCount.textContent = String(snapshot.stats?.active ?? 0);
 
     renderPinned();
+    renderWorkspaces();
     renderPathBar();
     renderFolderGrid();
     const folders = Array.isArray(snapshot.folders) ? snapshot.folders : [];
@@ -634,12 +716,12 @@
       if (!items.length && !folders.length) {
         results.replaceChildren(
           el('div', { class: 'ct-empty' }, [
-            el('div', { class: 'ct-empty-title', text: '[ FOLDER EMPTY ]' }),
-            el('p', { text: 'Nothing saved in this folder yet. Save a page while you are here, or pick a subfolder above.' }),
+            el('div', { class: 'ct-empty-title', text: tr('[ FOLDER EMPTY ]') }),
+            el('p', { text: tr('Nothing saved in this folder yet. Save a page while you are here, or pick a subfolder above.') }),
           ]),
         );
       } else if (!items.length) {
-        results.replaceChildren(el('div', { class: 'ct-hint', text: 'no saved pages in this folder yet.' }));
+        results.replaceChildren(el('div', { class: 'ct-hint', text: tr('no saved pages in this folder yet.') }));
       } else {
         renderItems(items);
       }
@@ -649,8 +731,8 @@
     if ((snapshot.stats?.active ?? 0) === 0 && !folders.length) {
       results.replaceChildren(
         el('div', { class: 'ct-empty' }, [
-          el('div', { class: 'ct-empty-title', text: '[ VAULT EMPTY ]' }),
-          el('p', { text: 'Click SAVE THIS TAB to start your local collection.' }),
+          el('div', { class: 'ct-empty-title', text: tr('[ VAULT EMPTY ]') }),
+          el('p', { text: tr('Click SAVE THIS TAB to start your local collection.') }),
         ]),
       );
     } else {
@@ -666,7 +748,7 @@
     pinnedRow.replaceChildren();
     pinnedRow.hidden = pinned.length === 0;
     if (!pinned.length) return;
-    pinnedRow.append(el('span', { class: 'ct-pinned-label', 'aria-hidden': 'true', text: 'PIN' }));
+    pinnedRow.append(el('span', { class: 'ct-pinned-label', 'aria-hidden': 'true', text: tr('PIN') }));
     for (const folder of pinned) {
       const chip = el(
         'button',
@@ -706,13 +788,13 @@
         class: 'ct-path-up',
         type: 'button',
         'data-action': 'folder-up',
-        'aria-label': 'Back to all folders',
-        title: 'Back to all folders',
-        text: '\u2191',
+        'aria-label': tr('Back to all folders'),
+        title: tr('Back to all folders'),
+        text: tr('\u2191'),
       }),
     ];
     path.forEach((crumb, index) => {
-      if (index) nodes.push(el('span', { class: 'ct-path-sep', 'aria-hidden': 'true', text: '\u203a' }));
+      if (index) nodes.push(el('span', { class: 'ct-path-sep', 'aria-hidden': 'true', text: tr('\u203a') }));
       nodes.push(
         index === path.length - 1
           ? el('span', { class: 'ct-path-current', 'aria-current': 'page', text: String(crumb.name || '') })
@@ -731,11 +813,59 @@
         type: 'button',
         'data-action': 'open-folder-library',
         'data-folder-id': state.folderId,
-        text: 'LIBRARY \u2192',
+        text: tr('LIBRARY \u2192'),
       }),
     );
     pathBar.replaceChildren(...nodes);
     pathBar.hidden = false;
+  }
+
+  /** Workspace chips (Task019): quick scope switching inside the panel. */
+  function renderWorkspaces() {
+    const { workspaceRow } = state.els;
+    if (!workspaceRow) return;
+    const list = Array.isArray(state.snapshot?.workspaces) ? state.snapshot.workspaces : [];
+    workspaceRow.replaceChildren();
+    workspaceRow.hidden = list.length === 0;
+    if (!list.length) return;
+
+    const chip = (id, label, active, accent) => {
+      const node = el(
+        'button',
+        {
+          class: 'ct-ws-chip',
+          type: 'button',
+          'data-action': 'workspace-chip',
+          'data-ws-id': id,
+          'aria-pressed': active ? 'true' : 'false',
+          title: label,
+          'aria-label': `Workspace ${label}`,
+        },
+        [
+          accent
+            ? el('span', { class: 'ct-ws-dot', 'aria-hidden': 'true' })
+            : el('span', { class: 'ct-ws-dot ct-ws-dot-all', 'aria-hidden': 'true' }),
+          el('span', { class: 'ct-ws-name', text: label }),
+        ],
+      );
+      if (accent) node.style.setProperty('--ws-accent', accent);
+      return node;
+    };
+
+    workspaceRow.append(chip('', tr('ws_all'), !state.workspaceId, null));
+    for (const ws of list) {
+      const glyph = typeof ws.emoji === 'string' && ws.emoji ? ws.emoji : null;
+      const node = chip(ws.id, glyph ? `${glyph} ${ws.name}` : ws.name, state.workspaceId === ws.id, ws.color || null);
+      workspaceRow.append(node);
+    }
+  }
+
+  /** Snapshot request payload for the current folder + workspace scope. */
+  function snapshotPayload() {
+    const payload = {};
+    if (state.folderId) payload.folderId = state.folderId;
+    if (state.workspaceId) payload.workspaceId = state.workspaceId;
+    return Object.keys(payload).length ? payload : undefined;
   }
 
   /** Requests a snapshot for `folderId` (null = root) and re-renders. */
@@ -749,7 +879,7 @@
     try {
       const response = await send({
         type: MSG.PANEL_SNAPSHOT,
-        payload: folderId ? { folderId } : undefined,
+        payload: snapshotPayload(),
       });
       if (response?.ok && response.data) {
         state.snapshot = response.data;
@@ -811,9 +941,9 @@
               class: 'ct-folder-nav-btn',
               type: 'button',
               'data-action': 'folders-up',
-              'aria-label': 'Show previous folders',
-              title: 'Previous folders',
-              text: '\u25b4',
+              'aria-label': tr('Show previous folders'),
+              title: tr('Previous folders'),
+              text: tr('\u25b4'),
             })
           : el('span', { class: 'ct-folder-nav-gap', 'aria-hidden': 'true' }),
         el('span', {
@@ -826,9 +956,9 @@
               class: 'ct-folder-nav-btn',
               type: 'button',
               'data-action': 'folders-down',
-              'aria-label': 'Show more folders',
-              title: 'More folders',
-              text: '\u25be',
+              'aria-label': tr('Show more folders'),
+              title: tr('More folders'),
+              text: tr('\u25be'),
             })
           : el('span', { class: 'ct-folder-nav-gap', 'aria-hidden': 'true' }),
       ]);
@@ -883,8 +1013,8 @@
     if (!items.length) {
       results.append(
         el('div', { class: 'ct-empty' }, [
-          el('div', { class: 'ct-empty-title', text: '[ NO MATCHES ]' }),
-          el('p', { text: 'Nothing in your vault matches that search.' }),
+          el('div', { class: 'ct-empty-title', text: tr('[ NO MATCHES ]') }),
+          el('p', { text: tr('Nothing in your vault matches that search.') }),
         ]),
       );
       return;
@@ -897,7 +1027,7 @@
     results.replaceChildren();
     if (!Array.isArray(items) || !items.length) {
       if (state.query) return;
-      results.append(el('div', { class: 'ct-hint ct-empty-recent', text: 'recent saves will appear here.' }));
+      results.append(el('div', { class: 'ct-hint ct-empty-recent', text: tr('recent saves will appear here.') }));
       return;
     }
 
@@ -920,7 +1050,7 @@
         );
       }
       if (item.readLater === true) {
-        metaChildren.push(document.createTextNode(' \u00b7 '), el('span', { class: 'ct-later', text: 'LATER' }));
+        metaChildren.push(document.createTextNode(' \u00b7 '), el('span', { class: 'ct-later', text: tr('LATER') }));
       }
       const main = el('button', {
         class: 'ct-item-main',
@@ -950,9 +1080,9 @@
         type: 'button',
         'data-action': 'trash-item',
         'data-id': item.id,
-        title: 'Move to trash',
+        title: tr('Move to trash'),
         'aria-label': `Move ${title} to trash`,
-        text: 'DEL',
+        text: tr('DEL'),
       });
 
       results.append(el('div', { class: 'ct-item' }, [main, heart, trash]));
@@ -975,15 +1105,15 @@
     state.els.terminal?.replaceChildren();
   }
 
-  async function handleSaveClick() {
+  async function handleSaveClick(closeAfter = false) {
     if (state.busy || state.existing || !state.page) return;
     const started = Date.now();
     state.busy = true;
     renderSaveState();
     clearTerminal();
-    addTerminalLine('> INITIALIZING STORAGE...');
-    const writingLine = addTerminalLine('[ WRITING TO DISK... ]', 'write');
-    announce('Saving tab to your local vault.');
+    addTerminalLine(tr('> INITIALIZING STORAGE...'));
+    const writingLine = addTerminalLine(tr('[ WRITING TO DISK... ]'), 'write');
+    announce(closeAfter ? 'Saving and closing this tab.' : 'Saving tab to your local vault.');
 
     let response;
     try {
@@ -993,6 +1123,9 @@
           url: state.page.url,
           title: state.page.title,
           faviconUrl: state.page.faviconUrl,
+          // Task 017: the service worker closes this tab only after the
+          // write is acknowledged, and only if the page did not navigate.
+          closeAfter: closeAfter === true,
         },
       });
     } catch {
@@ -1023,14 +1156,19 @@
           }
         : state.existing;
       renderSaveState();
-      addTerminalLine('[ ALREADY IN VAULT ]', 'warn');
-      announce('This tab is already saved in your vault.');
+      addTerminalLine(tr('[ ALREADY IN VAULT ]'), 'warn');
+      if (closeAfter) {
+        addTerminalLine(tr('[ nothing duplicated — use CLOSE TAB to close this page ]'), 'muted');
+      }
+      announce(tr('This tab is already saved in your vault.'));
       refreshSnapshot();
       return;
     }
 
+    // The tab-closing branch skips the cosmetic delay: the page may be gone
+    // by the next frame, and a failed close must be visible immediately.
     const elapsed = Date.now() - started;
-    if (!reducedMotion() && elapsed < SAVE_MIN_ANIMATION_MS) {
+    if (!closeAfter && !reducedMotion() && elapsed < SAVE_MIN_ANIMATION_MS) {
       await delay(SAVE_MIN_ANIMATION_MS - elapsed);
     }
 
@@ -1042,24 +1180,74 @@
       createdAt: data.entry?.createdAt || Date.now(),
     };
     renderSaveState();
-    addTerminalLine(`[ SAVE COMPLETE \u2713 ] \u2192 ${state.existing.folderName}`, 'success');
-    announce(`Saved. Filed under ${state.existing.folderName}.`);
+
+    if (closeAfter) {
+      if (data.closed) {
+        addTerminalLine(tr('[ SAVED \u2713 + TAB CLOSED \u2713 ]'), 'success');
+        announce(tr('Saved and closed the tab.'));
+      } else if (data.closeError === 'CHANGED') {
+        addTerminalLine(tr('[ SAVED \u2713 — TAB LEFT OPEN (the page changed) ]'), 'warn');
+        announce(tr('Saved, but the tab was left open because the page changed.'));
+      } else {
+        addTerminalLine(tr('[ SAVED \u2713 — CLOSE FAILED, tab left open ]'), 'error');
+        announce(tr('Saved, but the browser did not close the tab.'), true);
+      }
+      refreshSnapshot();
+      return;
+    }
+
+    addTerminalLine(tr('term_save_complete', { folder: state.existing.folderName }), 'success');
     refreshSnapshot();
   }
 
+  /**
+   * Explicit close-without-saving (Task 017). Runs only from the panel's own
+   * button; the service worker closes the sender's own tab after re-checking
+   * that the page has not navigated.
+   */
+  async function handleCloseTabClick() {
+    if (state.busy || !state.page) return;
+    state.busy = true;
+    renderSaveState();
+    clearTerminal();
+    addTerminalLine(tr('> CLOSING THIS TAB...'));
+    let response;
+    try {
+      response = await send({ type: MSG.CLOSE_TAB });
+    } catch {
+      state.busy = false;
+      renderSaveState();
+      addTerminalLine(tr('[ CLOSE FAILED ]'), 'error');
+      addTerminalLine(tr('The extension did not respond. The tab was left open.'), 'error');
+      announce(tr('Closing failed. The tab was left open.'), true);
+      return;
+    }
+    state.busy = false;
+    if (response?.ok === true && response.data?.closed) {
+      addTerminalLine(tr('[ TAB CLOSED \u2713 ]'), 'success');
+      announce(tr('Closed the tab.'));
+      // The tab is going away; nothing else to render.
+      return;
+    }
+    const message = response?.error?.message || response?.data?.message || 'The browser refused to close this tab.';
+    renderSaveState();
+    addTerminalLine(tr('[ CLOSE FAILED ]'), 'error');
+    addTerminalLine(String(message), 'error');
+    announce(tr('announce_closing_failed', { message }), true);
+  }
   function finishFailure(message) {
     state.busy = false;
     renderSaveState();
-    addTerminalLine('[ SAVE FAILED ]', 'error');
+    addTerminalLine(tr('[ SAVE FAILED ]'), 'error');
     addTerminalLine(String(message || 'Unknown storage error.'), 'error');
-    announce(`Save failed. ${message}`, true);
+    announce(tr('announce_save_failed', { message }), true);
   }
 
   async function refreshSnapshot() {
     try {
       const response = await send({
         type: MSG.PANEL_SNAPSHOT,
-        payload: state.folderId ? { folderId: state.folderId } : undefined,
+        payload: snapshotPayload(),
       });
       if (response?.ok && response.data) {
         state.snapshot = response.data;
@@ -1105,7 +1293,7 @@
   }
 
   function renderLoadingResults() {
-    state.els.results.replaceChildren(el('div', { class: 'ct-hint', text: 'searching local vault...' }));
+    state.els.results.replaceChildren(el('div', { class: 'ct-hint', text: tr('searching local vault...') }));
   }
 
   // ------------------------------------------------------------------- events
@@ -1117,6 +1305,21 @@
 
     if (action === 'open-library') {
       void send({ type: MSG.OPEN_LIBRARY, payload: { view: 'all' } });
+      return;
+    }
+    if (action === 'multi-save') {
+      // Opens the library with the multi-tab dialog ready (Task 018).
+      void send({ type: MSG.OPEN_LIBRARY, payload: { action: 'multi' } });
+      return;
+    }
+    if (action === 'workspace-chip') {
+      // Task 019: switch the panel's workspace scope (empty id = All).
+      const id = target.getAttribute('data-ws-id') || '';
+      if ((state.workspaceId || '') === id) return;
+      state.workspaceId = id || null;
+      state.folderId = null;
+      state.folderOffset = 0;
+      void refreshSnapshot();
       return;
     }
     if (action === 'open-library-current') {
@@ -1201,7 +1404,7 @@
       renderVault();
       await refreshSnapshot();
     } catch {
-      announce('Could not update favorites. Nothing was changed.', true);
+      announce(tr('Could not update favorites. Nothing was changed.'), true);
     }
   }
 
@@ -1214,14 +1417,14 @@
         state.existing = null;
         renderSaveState();
       }
-      announce('Moved to trash. You can restore it from the library.');
+      announce(tr('Moved to trash. You can restore it from the library.'));
       if (state.query) {
         state.results = (state.results || []).filter((item) => item.id !== id);
         renderResults(state.results);
       }
       await refreshSnapshot();
     } catch {
-      announce('Could not move that tab to the trash. Nothing was changed.', true);
+      announce(tr('Could not move that tab to the trash. Nothing was changed.'), true);
     }
   }
 

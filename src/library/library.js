@@ -7,7 +7,7 @@
  */
 import { getVault } from '../storage/vault.js';
 import { normalizeBackupData } from '../lib/backup.js';
-import { compactUrl, parsePageUrl, safeHttpUrlForOpening } from '../lib/url.js';
+import { compactUrl, normalizePageUrl, parsePageUrl, safeHttpUrlForOpening } from '../lib/url.js';
 import { formatDateTime, formatNumber, monogram, plural, relativeTime, fileTimestamp } from '../lib/format.js';
 import {
   FAVORITES_FOLDER_ID,
@@ -20,6 +20,7 @@ import {
 } from '../lib/folders.js';
 import {
   BUILT_IN_SMART_FOLDERS,
+  MAX_FOLDER_DEPTH,
   READING_STATUS_LABELS,
   childrenOf,
   filterChipLabel,
@@ -33,6 +34,18 @@ import {
   validateSmartDefinition,
 } from '../lib/organize.js';
 import { createUndoStack } from '../lib/undo.js';
+import { COMMANDS, matchCommands, workspaceCommands } from '../lib/commands.js';
+import {
+  SHORTCUT_ACTIONS,
+  classifyOpenTabs,
+  computeStats,
+  isReservedShortcut,
+  parseBookmarksHtml,
+  planSessionRestore,
+  shortcutFromEvent,
+  validateShortcutMap,
+  windowsThatWouldClose,
+} from '../lib/productivity.js';
 import { applyTheme, normalizeTheme, persistTheme, readStoredTheme, resolveTheme, systemPrefersLight, toggleTheme } from '../lib/theme.js';
 import {
   ACCENT_STORAGE_KEY,
@@ -55,10 +68,19 @@ import {
 } from '../lib/appearance.js';
 import { normalizeFolderEmoji } from '../lib/folders.js';
 import { checkForUpdate, readUpdateState, writeUpdateState } from '../lib/update-check.js';
+import {
+  errorMessage,
+  formatDateFor,
+  formatNumberFor,
+  getDictionary,
+  resolveLanguage,
+  translate,
+  translatePlural,
+} from '../lib/i18n.js';
 import { MSG } from '../lib/messages.js';
 
 const PAGE_SIZE = 200;
-const ALLOWED_VIEWS = new Set(['all', 'recent', 'folders', 'trash', 'folder', 'smart']);
+const ALLOWED_VIEWS = new Set(['all', 'recent', 'folders', 'trash', 'folder', 'smart', 'sessions', 'stats']);
 const MAX_IMPORT_BYTES = 80 * 1024 * 1024;
 const THEME_META_KEY = 'theme';
 const DENSITY_META_KEY = 'density';
@@ -105,7 +127,40 @@ const state = {
   undo: null,
   confirmExtra: false,
   drag: null,
-  version: '1.3.0',
+  lang: 'en',
+  multiTabs: [],
+  multiBusy: false,
+  multiRestricted: 0,
+  multiIncognito: 0,
+  multiCurrentWindow: null,
+  multiAllTabs: [],
+  pendingMulti: false,
+  workspaces: [],
+  workspaceId: null,
+  wsFolderDraft: new Set(),
+  workspaceDialogMode: 'create',
+  workspaceEditingId: null,
+  workspaceColorTouched: false,
+  sessions: [],
+  sessionDraftEntries: [],
+  sessionCloseIds: [],
+  sessionCloseable: false,
+  sessionEditId: null,
+  sessionRestoreId: null,
+  sessionRestoreChecked: new Set(),
+  bmTree: null,
+  bmUnchecked: new Set(),
+  bmCounts: { bookmarks: 0, folders: 0 },
+  bmInvalid: 0,
+  bmImportBusy: false,
+  bmSource: '',
+  paletteReturnFocus: null,
+  paletteIndex: 0,
+  paletteItems: [],
+  shortcuts: {},
+  kbCapturing: null,
+  kbCaptureError: null,
+  version: '1.4.0',
 };
 
 const dom = {};
@@ -156,6 +211,7 @@ function cacheDom() {
     'folder-count',
     'folder-list',
     'btn-new-folder',
+    'btn-multi-save',
     'theme-select',
     'theme-preview',
     'theme-chips',
@@ -205,6 +261,99 @@ function cacheDom() {
     'confirm-extra',
     'confirm-extra-check',
     'confirm-extra-label',
+    'language-select',
+    'dialog-multi',
+    'multi-permission',
+    'multi-permission-grant',
+    'multi-permission-denied',
+    'multi-body',
+    'multi-select-window',
+    'multi-select-all',
+    'multi-select-none',
+    'multi-count',
+    'multi-note',
+    'multi-list',
+    'multi-destination',
+    'multi-close-dups',
+    'multi-new-folder-wrap',
+    'multi-new-folder',
+    'multi-results',
+    'multi-error',
+    'multi-save',
+    'multi-save-close',
+    'workspace-select',
+    'workspace-actions',
+    'workspace-hint',
+    'btn-workspace-new',
+    'btn-workspace-edit',
+    'btn-workspace-folders',
+    'btn-workspace-delete',
+    'dialog-workspace',
+    'form-workspace',
+    'dialog-workspace-title',
+    'workspace-name',
+    'workspace-description',
+    'workspace-color',
+    'workspace-emoji',
+    'workspace-icon',
+    'workspace-submit',
+    'workspace-error',
+    'dialog-workspace-folders',
+    'workspace-folder-list',
+    'workspace-folders-save',
+    'nav-count-sessions',
+    'dialog-session-save',
+    'form-session-save',
+    'session-name',
+    'session-description',
+    'session-workspace',
+    'session-entries-count',
+    'session-close-wrap',
+    'session-close-tabs',
+    'session-error',
+    'session-save-submit',
+    'dialog-session-edit',
+    'session-edit-name',
+    'session-edit-description',
+    'session-edit-workspace',
+    'session-edit-entries',
+    'session-edit-error',
+    'session-edit-submit',
+    'dialog-session-restore',
+    'session-restore-count',
+    'session-restore-entries',
+    'session-restore-dest',
+    'session-restore-dups',
+    'session-restore-results',
+    'session-restore-error',
+    'session-restore-submit',
+    'btn-bookmark-import',
+    'dialog-bookmarks',
+    'bm-file',
+    'bm-browser',
+    'bm-browser-note',
+    'bm-error',
+    'bm-preview',
+    'bm-counts',
+    'bm-select-all',
+    'bm-select-none',
+    'bm-selected',
+    'bm-tree',
+    'bm-destination',
+    'bm-new-folder-wrap',
+    'bm-new-folder',
+    'bm-dups-note',
+    'bm-results',
+    'bm-import-submit',
+    'btn-palette',
+    'dialog-palette',
+    'palette-input',
+    'palette-list',
+    'workspace-section',
+    'keyboard-section',
+    'kb-list',
+    'kb-reset',
+    'kb-browser',
     'storage-line',
     'version-label',
     'btn-export',
@@ -256,6 +405,110 @@ function toCamel(id) {
   return id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 }
 
+// ------------------------------------------------------------------ i18n
+
+/** Translates a stable key in the active language (Task 026). */
+function t(key, params) {
+  return translate(state.lang, key, params);
+}
+
+/** Count-aware translation (uses key_one/key_other when present). */
+function tn(key, count, params) {
+  return translatePlural(state.lang, key, count, params);
+}
+
+/** Translated text for a thrown error (stable code → message → fallback). */
+function errText(error) {
+  return errorMessage(state.lang, error?.code, error?.message || String(error || ''));
+}
+
+function localeNumber(value) {
+  return formatNumberFor(state.lang, value);
+}
+
+function localeDate(timestamp) {
+  return formatDateFor(state.lang, timestamp);
+}
+
+/**
+ * Applies the language to every marked element in the static markup and to
+ * every text/attribute whose English source exists in the dictionary (the
+ * English-source convention: no markup annotations are needed for legacy
+ * strings; dynamic renders re-translate through t() on the next paint).
+ */
+// Static-translation pass must never touch user-generated content (folder
+// names, tab titles, tags, session names… live inside these containers).
+const DYNAMIC_REGIONS =
+  '#content, #folder-list, #pinned-list, #tag-list, #smart-list, #kb-list, ' +
+  '#workspace-select, #workspace-folder-list, #palette-list, #multi-list, ' +
+  '#bm-tree, #session-edit-entries, #session-restore-entries, .stats-view, ' +
+  '.session-list, #filter-chips, #bulk-actions, #notice, #result-count, ' +
+  '#view-title, #view-kicker, #language-hint, #workspace-hint, #multi-note';
+
+function applyLanguage() {
+  document.documentElement.lang = state.lang === 'es' ? 'es' : 'en';
+  for (const node of document.querySelectorAll('[data-i18n]')) {
+    const key = node.getAttribute('data-i18n');
+    if (key) node.textContent = t(key);
+  }
+  for (const node of document.querySelectorAll('[data-i18n-attr]')) {
+    const spec = node.getAttribute('data-i18n-attr') || '';
+    for (const pair of spec.split(';')) {
+      const [attr, key] = pair.split(':').map((part) => part.trim());
+      if (attr && key) node.setAttribute(attr, t(key));
+    }
+  }
+  // English-source pass over the static document. Originals are remembered
+  // per node/attribute so switching back to English restores them exactly.
+  const dict = getDictionary(state.lang);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) {
+    const parent = node.parentElement;
+    if (!parent) continue;
+    const tag = parent.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') continue;
+    if (parent.closest('[data-i18n]')) continue;
+    if (parent.closest(DYNAMIC_REGIONS)) continue;
+    const current = node.nodeValue;
+    const normalized = current.replace(/\s+/g, ' ').trim();
+    if (!normalized) continue;
+    if (node.__ctI18nOrig === undefined) node.__ctI18nOrig = normalized;
+    const target = dict[node.__ctI18nOrig];
+    if (typeof target !== 'string') continue;
+    const lead = (current.match(/^\s*/) || [''])[0];
+    const trail = (current.match(/\s*$/) || [''])[0];
+    const next = lead + target + trail;
+    if (next !== current) node.nodeValue = next;
+  }
+  for (const attr of ['placeholder', 'aria-label', 'title', 'alt']) {
+    for (const el of document.querySelectorAll(`[${attr}]`)) {
+      const value = el.getAttribute(attr);
+      if (!value) continue;
+      const key = `__ctI18n_${attr}`;
+      if (el[key] === undefined) el[key] = value.replace(/\s+/g, ' ').trim();
+      const target = dict[el[key]];
+      if (typeof target === 'string' && target !== value) el.setAttribute(attr, target);
+    }
+  }
+  if (dom.versionLabel) dom.versionLabel.textContent = `v${state.version}`;
+}
+
+async function setLanguage(pref) {
+  const raw = ['auto', 'en', 'es'].includes(pref) ? pref : 'auto';
+  state.langPref = raw;
+  const resolved = resolveLanguage(raw, navigator.language);
+  state.lang = resolved;
+  try {
+    await vault.setLanguage(raw);
+  } catch {
+    /* preference persistence is best-effort */
+  }
+  applyLanguage();
+  renderAll();
+}
+
 async function init() {
   try {
     state.version = chrome.runtime.getManifest().version;
@@ -267,6 +520,7 @@ async function init() {
   initTheme();
   hydrateFromUrl();
   loadExpandedFolders();
+  state.workspaceId = loadWorkspacePreference() || null;
   wireStaticEvents();
   initLayoutControls();
   initFolderStyleControls();
@@ -279,8 +533,21 @@ async function init() {
     state.undo = createUndoStack();
     state.tags = (await vault.listTags().catch(() => [])) || [];
     state.smartDefs = await loadSmartDefs();
+    const langPref = await vault.getLanguage().catch(() => 'auto');
+    state.langPref = langPref;
+    state.lang = resolveLanguage(langPref, navigator.language);
+    applyLanguage();
+    if (dom.languageSelect) dom.languageSelect.value = langPref;
+    const shortcutMap = await vault.getShortcuts().catch(() => null);
+    if (shortcutMap) state.shortcuts = shortcutMap.shortcuts;
     await syncAppearance();
     await load({ resetLimit: true });
+    if (state.pendingMulti) {
+      state.pendingMulti = false;
+      // Page load is not a user gesture: without the optional permission the
+      // dialog opens on its explanatory grant block instead of prompting.
+      setTimeout(() => void startMultiSaveFlow(false), 0);
+    }
   } catch (error) {
     renderFatal(error);
   }
@@ -616,6 +883,8 @@ function hydrateFromUrl() {
 
   const view = params.get('view');
   if (view && ALLOWED_VIEWS.has(view)) state.view = view;
+  const action = params.get('action');
+  if (action === 'multi') state.pendingMulti = true;
   const folder = params.get('folder');
   if (folder) {
     state.folderId = folder;
@@ -682,6 +951,35 @@ function wireStaticEvents() {
 
   dom.btnExport.addEventListener('click', () => void exportBackup());
   dom.btnImport.addEventListener('click', openImportDialog);
+  if (dom.btnMultiSave) dom.btnMultiSave.addEventListener('click', () => void startMultiSaveFlow(true));
+  if (dom.multiPermissionGrant) {
+    dom.multiPermissionGrant.addEventListener('click', () => void grantMultiPermission());
+  }
+  if (dom.multiSelectWindow) {
+    dom.multiSelectWindow.addEventListener('click', () => setMultiSelection((item) => item.current));
+  }
+  if (dom.multiSelectAll) dom.multiSelectAll.addEventListener('click', () => setMultiSelection(() => true));
+  if (dom.multiSelectNone) dom.multiSelectNone.addEventListener('click', () => setMultiSelection(() => false));
+  if (dom.multiSave) dom.multiSave.addEventListener('click', () => void runMultiSave(false));
+  if (dom.multiSaveClose) dom.multiSaveClose.addEventListener('click', () => void runMultiSave(true));
+  if (dom.multiDestination) {
+    dom.multiDestination.addEventListener('change', () => {
+      dom.multiNewFolderWrap.hidden = dom.multiDestination.value !== '__new__';
+      if (!dom.multiNewFolderWrap.hidden) dom.multiNewFolder.focus();
+    });
+  }
+  if (dom.multiList) {
+    dom.multiList.addEventListener('change', (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.dataset.multiId) return;
+      const id = Number(box.dataset.multiId);
+      const item = state.multiTabs.find((entry) => entry.id === id);
+      if (item) {
+        item.selected = box.checked;
+        updateMultiCount();
+      }
+    });
+  }
   dom.importFile.addEventListener('change', () => void readImportFile());
   dom.importSubmit.addEventListener('click', () => void runImport());
   dom.importReplaceCheck.addEventListener('change', updateImportSubmitState);
@@ -697,6 +995,168 @@ function wireStaticEvents() {
   dom.content.addEventListener('click', onContentClick);
   dom.folderList.addEventListener('click', onSidebarFolderClick);
   dom.noticeClose.addEventListener('click', dismissNotice);
+
+  // Interface language (Task 026): immediate in the library, persisted for
+  // the panel and future sessions.
+  if (dom.languageSelect) {
+    dom.languageSelect.addEventListener('change', () => {
+      void setLanguage(dom.languageSelect.value);
+    });
+  }
+
+  // Workspace controls (Task 019).
+  if (dom.workspaceSelect) {
+    dom.workspaceSelect.addEventListener('change', () => activateWorkspace(dom.workspaceSelect.value));
+  }
+  if (dom.btnWorkspaceNew) {
+    dom.btnWorkspaceNew.addEventListener('click', () => void openWorkspaceDialog('create'));
+  }
+  if (dom.btnWorkspaceEdit) {
+    dom.btnWorkspaceEdit.addEventListener('click', () => {
+      const active = activeWorkspace();
+      if (active) void openWorkspaceDialog('edit', active);
+    });
+  }
+  if (dom.btnWorkspaceFolders) {
+    dom.btnWorkspaceFolders.addEventListener('click', () => void openWorkspaceFoldersDialog());
+  }
+  if (dom.btnWorkspaceDelete) {
+    dom.btnWorkspaceDelete.addEventListener('click', () => void deleteActiveWorkspace());
+  }
+  if (dom.formWorkspace) dom.formWorkspace.addEventListener('submit', onWorkspaceSubmit);
+  if (dom.workspaceFoldersSave) {
+    dom.workspaceFoldersSave.addEventListener('click', () => void saveWorkspaceFolderMembership());
+  }
+  if (dom.workspaceFolderList) {
+    dom.workspaceFolderList.addEventListener('change', (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.dataset.wsFolder) return;
+      if (box.checked) state.wsFolderDraft.add(box.dataset.wsFolder);
+      else state.wsFolderDraft.delete(box.dataset.wsFolder);
+    });
+  }
+  if (dom.workspaceColor) {
+    dom.workspaceColor.addEventListener('input', () => {
+      state.workspaceColorTouched = true;
+    });
+  }
+
+  // Session dialogs (Tasks 020/021).
+  if (dom.formSessionSave) dom.formSessionSave.addEventListener('submit', onSessionSaveSubmit);
+  if (dom.sessionEditSubmit) {
+    dom.sessionEditSubmit.addEventListener('click', () => void persistSessionEdit());
+  }
+  if (dom.sessionRestoreSubmit) {
+    dom.sessionRestoreSubmit.addEventListener('click', () => void runSessionRestore());
+  }
+  if (dom.sessionEditEntries) {
+    dom.sessionEditEntries.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-session-action]') : null;
+      if (!target) return;
+      handleSessionEntryAction(target.getAttribute('data-session-action'), Number(target.getAttribute('data-index')));
+    });
+  }
+  if (dom.sessionRestoreEntries) {
+    dom.sessionRestoreEntries.addEventListener('change', (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.dataset.restoreIndex) return;
+      const index = Number(box.dataset.restoreIndex);
+      if (box.checked) state.sessionRestoreChecked.add(index);
+      else state.sessionRestoreChecked.delete(index);
+    });
+  }
+
+  // Bookmark import (Task 022).
+  if (dom.btnBookmarkImport) {
+    dom.btnBookmarkImport.addEventListener('click', openBookmarkImportDialog);
+  }
+  if (dom.bmFile) dom.bmFile.addEventListener('change', (event) => void onBookmarkFileChosen(event));
+  if (dom.bmBrowser) dom.bmBrowser.addEventListener('click', () => void importFromBrowserBookmarks());
+  if (dom.bmSelectAll) {
+    dom.bmSelectAll.addEventListener('click', () => {
+      state.bmUnchecked.clear();
+      renderBookmarkTree();
+      void updateBookmarkCounts();
+    });
+  }
+  if (dom.bmSelectNone) {
+    dom.bmSelectNone.addEventListener('click', () => {
+      const collect = (nodes, prefix) => {
+        (nodes || []).forEach((node, index) => {
+          const path = prefix ? `${prefix}.${index}` : String(index);
+          state.bmUnchecked.add(path);
+          if (node.type === 'folder') collect(node.children || [], path);
+        });
+      };
+      collect(state.bmTree, '');
+      renderBookmarkTree();
+      void updateBookmarkCounts();
+    });
+  }
+  if (dom.bmTree) {
+    dom.bmTree.addEventListener('change', (event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLInputElement) || !box.dataset.bmPath) return;
+      if (box.checked) state.bmUnchecked.delete(box.dataset.bmPath);
+      else state.bmUnchecked.add(box.dataset.bmPath);
+      updateBookmarkSelectedCount();
+      void updateBookmarkCounts();
+    });
+  }
+  if (dom.bmDestination) {
+    dom.bmDestination.addEventListener('change', () => {
+      dom.bmNewFolderWrap.hidden = dom.bmDestination.value !== '__new__';
+      if (!dom.bmNewFolderWrap.hidden) dom.bmNewFolder.focus();
+    });
+  }
+  if (dom.bmImportSubmit) {
+    dom.bmImportSubmit.addEventListener('click', () => void runBookmarkImport());
+  }
+
+  // Command palette + internal shortcuts (Tasks 023/024).
+  if (dom.btnPalette) dom.btnPalette.addEventListener('click', openPalette);
+  if (dom.paletteInput) {
+    dom.paletteInput.addEventListener('input', () => {
+      state.paletteIndex = 0;
+      renderPalette(dom.paletteInput.value);
+    });
+    dom.paletteInput.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        movePaletteSelection(1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        movePaletteSelection(-1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        void runPaletteItem(state.paletteIndex);
+      }
+    });
+  }
+  if (dom.dialogPalette) {
+    dom.dialogPalette.addEventListener('close', () => {
+      const returnFocus = state.paletteReturnFocus;
+      state.paletteReturnFocus = null;
+      if (returnFocus && returnFocus.focus) setTimeout(() => returnFocus.focus(), 0);
+    });
+  }
+  document.addEventListener('keydown', handleInternalShortcut);
+
+  // Shortcut settings (Task 024).
+  if (dom.kbList) {
+    dom.kbList.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-kb-edit], [data-kb-global]') : null;
+      if (!target) return;
+      if (target.hasAttribute('data-kb-global')) {
+        openBrowserShortcutSettings();
+        return;
+      }
+      const actionId = target.getAttribute('data-kb-edit');
+      if (actionId) startShortcutCapture(actionId);
+    });
+  }
+  if (dom.kbReset) dom.kbReset.addEventListener('click', () => void resetShortcuts());
+  if (dom.kbBrowser) dom.kbBrowser.addEventListener('click', openBrowserShortcutSettings);
 
   // Pinned section: unpin buttons take priority, otherwise navigate.
   dom.pinnedList.addEventListener('click', (event) => {
@@ -809,7 +1269,7 @@ function wireStaticEvents() {
       try {
         await action();
       } catch {
-        showToast('That action could not be completed.', { tone: 'error' });
+        showToast(t('That action could not be completed.'), { tone: 'error' });
       }
     }
   });
@@ -826,6 +1286,8 @@ async function load({ resetLimit = false } = {}) {
   dom.content.setAttribute('aria-busy', 'true');
 
   try {
+    await refreshWorkspaces();
+    await refreshSessions();
     const data = await vault.getLibrary({
       view: state.view === 'folder' ? 'folder' : state.view,
       folderId: state.folderId,
@@ -834,6 +1296,7 @@ async function load({ resetLimit = false } = {}) {
       limit: state.limit,
       filters: state.filters,
       smart: currentSmart(),
+      workspaceId: state.workspaceId,
     });
     if (seq !== state.loadSeq) return;
 
@@ -889,9 +1352,9 @@ function navigate(view, folderId = null) {
 
 function renderLoading() {
   const wrap = h('div', { class: 'empty', id: 'loading-state' }, [
-    h('div', { class: 'empty-mark', text: '>_' }),
-    h('h2', { text: 'READING LOCAL VAULT...' }),
-    h('p', { text: 'Opening your IndexedDB vault. Nothing leaves this device.' }),
+    h('div', { class: 'empty-mark', text: t('>_') }),
+    h('h2', { text: t('READING LOCAL VAULT...') }),
+    h('p', { text: t('Opening your IndexedDB vault. Nothing leaves this device.') }),
   ]);
   dom.content.replaceChildren(wrap);
 }
@@ -902,12 +1365,12 @@ function renderFatal(error) {
       ? error.message
       : 'The local vault could not be opened.';
   const wrap = h('div', { class: 'empty' }, [
-    h('div', { class: 'empty-mark', text: '[ ! ]' }),
-    h('h2', { text: 'VAULT UNAVAILABLE' }),
+    h('div', { class: 'empty-mark', text: t('[ ! ]') }),
+    h('h2', { text: t('VAULT UNAVAILABLE') }),
     h('p', { text: message }),
     h('p', {
       class: 'empty-hint',
-      text: 'IndexedDB may be disabled by your browser policy. Nothing has been sent anywhere.',
+      text: t('IndexedDB may be disabled by your browser policy. Nothing has been sent anywhere.'),
     }),
     h('div', { class: 'empty-actions' }, [
       h('button', {
@@ -967,10 +1430,13 @@ function renderAll() {
   renderSidebarFolders();
   renderTags();
   renderSmart();
+  renderShortcutList();
   renderHeader();
   renderContent();
   renderCounts();
   syncUrl();
+  // Re-apply the active language to freshly rendered static text.
+  applyLanguage();
 }
 
 function renderNav() {
@@ -991,7 +1457,7 @@ function renderSidebarFolders() {
   dom.folderList.replaceChildren();
   const roots = childrenOf(state.folders, null);
   if (!roots.length) {
-    dom.folderList.append(h('span', { class: 'folder-empty', text: 'folders appear when you save a page.' }));
+    dom.folderList.append(h('span', { class: 'folder-empty', text: t('folders appear when you save a page.') }));
     return;
   }
   for (const node of renderFolderNodes(roots, 0)) dom.folderList.append(node);
@@ -1018,7 +1484,7 @@ function renderFolderNodes(folders, depth) {
             toggleFolderExpanded(folder.id);
           },
         })
-      : h('span', { class: 'folder-toggle folder-toggle-leaf', 'aria-hidden': 'true', text: '·' });
+      : h('span', { class: 'folder-toggle folder-toggle-leaf', 'aria-hidden': 'true', text: t('·') });
 
     const open = h('button', {
       class: 'folder-link',
@@ -1092,8 +1558,8 @@ function renderPinned() {
       'data-action': 'unpin-folder',
       'data-folder-id': folder.id,
       'aria-label': `Unpin ${folder.name}`,
-      title: 'Unpin',
-      text: '⚑',
+      title: t('Unpin'),
+      text: t('⚑'),
     });
     dom.pinnedList.append(h('div', { class: 'folder-node', 'data-folder-id': folder.id, 'data-pinned': 'true' }, [open, unpin]));
   }
@@ -1103,7 +1569,7 @@ function renderTags() {
   dom.tagCount.textContent = formatNumber(state.tags.length);
   dom.tagList.replaceChildren();
   if (!state.tags.length) {
-    dom.tagList.append(h('span', { class: 'folder-empty', text: 'add tags from a tab’s EDIT dialog.' }));
+    dom.tagList.append(h('span', { class: 'folder-empty', text: t('add tags from a tab’s EDIT dialog.') }));
     return;
   }
   const activeTags = state.filters?.tags || [];
@@ -1126,8 +1592,8 @@ function renderTags() {
         'data-action': 'rename-tag',
         'data-tag-id': tag.id,
         'aria-label': `Rename ${tag.name}`,
-        title: 'Rename',
-        text: '✎',
+        title: t('Rename'),
+        text: t('✎'),
       }),
       h('button', {
         class: 'tag-mini',
@@ -1135,8 +1601,8 @@ function renderTags() {
         'data-action': 'delete-tag',
         'data-tag-id': tag.id,
         'aria-label': `Delete ${tag.name}`,
-        title: 'Delete',
-        text: '×',
+        title: t('Delete'),
+        text: t('×'),
       }),
     ]);
     if (activeTags.includes(tag.id)) row.setAttribute('data-active', 'true');
@@ -1152,7 +1618,7 @@ function renderSmart() {
     ...state.smartDefs.map((def) => ({ ...def, builtin: false })),
   ];
   if (!rows.length) {
-    dom.smartList.append(h('span', { class: 'folder-empty', text: 'smart folders appear here.' }));
+    dom.smartList.append(h('span', { class: 'folder-empty', text: t('smart folders appear here.') }));
     return;
   }
   for (const def of rows) {
@@ -1164,7 +1630,7 @@ function renderSmart() {
       'data-smart-id': def.id,
       title: def.description || def.name,
     }, [
-      h('span', { class: 'smart-glyph', 'aria-hidden': 'true', text: '⚡' }),
+      h('span', { class: 'smart-glyph', 'aria-hidden': 'true', text: t('⚡') }),
       h('span', { class: 'tag-name', text: def.name }),
     ]);
     if (active) open.setAttribute('data-active', 'true');
@@ -1177,8 +1643,8 @@ function renderSmart() {
           'data-action': 'delete-smart',
           'data-smart-id': def.id,
           'aria-label': `Delete smart folder ${def.name}`,
-          title: 'Delete smart folder (never deletes pages)',
-          text: '×',
+          title: t('Delete smart folder (never deletes pages)'),
+          text: t('×'),
         }),
       );
     }
@@ -1202,6 +1668,12 @@ function renderHeader() {
   } else if (state.view === 'trash') {
     title = 'TRASH';
     kicker = 'VAULT / TRASH';
+  } else if (state.view === 'sessions') {
+    title = t('nav_sessions');
+    kicker = 'VAULT / SESSIONS';
+  } else if (state.view === 'stats') {
+    title = t('nav_stats');
+    kicker = 'VAULT / STATS';
   } else if (state.view === 'smart') {
     const smartName = currentSmartName();
     title = smartName.toUpperCase();
@@ -1216,6 +1688,10 @@ function renderHeader() {
   }
 
   dom.viewKicker.textContent = kicker;
+  if (state.workspaceId) {
+    const ws = activeWorkspace();
+    dom.viewKicker.textContent = `${t('workspace_section')} / ${(ws?.name || '').toUpperCase()}`;
+  }
   dom.viewTitle.textContent = title;
   document.title = `CofreTabs — ${title}`;
   dom.viewKicker.title = kicker;
@@ -1235,7 +1711,12 @@ function renderHeader() {
     );
   }
   if (state.view === 'folders') {
-    dom.contextActions.append(actionButton('> NEW FOLDER', () => openFolderCreate(), 'btn-ghost'));
+    dom.contextActions.append(actionButton(t('> NEW FOLDER'), () => openFolderCreate(), 'btn-ghost'));
+  }
+  if (state.view === 'sessions') {
+    dom.contextActions.append(
+      actionButton(t('session_capture'), () => void captureCurrentWindowSession(), 'btn-primary'),
+    );
   }
   if (state.view === 'folder' && folder && !isFavoritesFolder(folder)) {
     dom.contextActions.append(
@@ -1279,7 +1760,7 @@ function renderBreadcrumbs() {
   const parts = [breadcrumbLink('FOLDERS', () => navigate('folders'))];
   if (state.view === 'folder' && state.folderId) {
     if (state.folderId === FAVORITES_FOLDER_ID) {
-      parts.push(h('span', { class: 'crumb-current', 'aria-current': 'page', text: 'Favorites' }));
+      parts.push(h('span', { class: 'crumb-current', 'aria-current': 'page', text: t('Favorites') }));
     } else {
       const chain = folderPath(state.folders, state.folderId);
       chain.forEach((entry, index) => {
@@ -1291,12 +1772,12 @@ function renderBreadcrumbs() {
       });
     }
   } else {
-    parts[0] = h('span', { class: 'crumb-current', 'aria-current': 'page', text: 'FOLDERS' });
+    parts[0] = h('span', { class: 'crumb-current', 'aria-current': 'page', text: t('FOLDERS') });
   }
 
   const nodes = [];
   parts.forEach((part, index) => {
-    if (index > 0) nodes.push(h('span', { class: 'crumb-sep', 'aria-hidden': 'true', text: '›' }));
+    if (index > 0) nodes.push(h('span', { class: 'crumb-sep', 'aria-hidden': 'true', text: t('›') }));
     nodes.push(part);
   });
   el.append(...nodes);
@@ -1345,7 +1826,7 @@ function renderFilterBar() {
           'data-filter-key': entry.key,
           'data-filter-value': String(entry.value ?? ''),
           'aria-label': `Remove filter ${entry.label}`,
-          text: '×',
+          text: t('×'),
         }),
       ]),
     );
@@ -1359,7 +1840,7 @@ function renderBulkBar() {
     dom.bulkActions.replaceChildren();
     return;
   }
-  dom.bulkCount.textContent = `${count} selected`;
+  dom.bulkCount.textContent = t('multi_count', { n: count });
   const actions = dom.bulkActions;
   actions.replaceChildren();
 
@@ -1374,8 +1855,8 @@ function renderBulkBar() {
   const moveSelect = h('select', {
     class: 'move-select bulk-move',
     id: 'bulk-move',
-    'aria-label': 'Move selected tabs to a folder',
-  }, [h('option', { value: '', text: 'Move to…' })]);
+    'aria-label': t('Move selected tabs to a folder'),
+  }, [h('option', { value: '', text: t('Move to…') })]);
   for (const folder of state.folders.filter((candidate) => !isFavoritesFolder(candidate))) {
     moveSelect.append(h('option', { value: folder.id, text: folderOptionLabel(folder.id, pathLabel(state.folders, folder.id)) }));
   }
@@ -1388,10 +1869,10 @@ function renderBulkBar() {
   const statusSelect = h('select', {
     class: 'move-select bulk-status',
     id: 'bulk-status',
-    'aria-label': 'Set reading status for selected tabs',
-  }, [h('option', { value: '', text: 'Status…' })]);
+    'aria-label': t('Set reading status for selected tabs'),
+  }, [h('option', { value: '', text: t('Status…') })]);
   for (const status of ['unread', 'in_progress', 'completed']) {
-    statusSelect.append(h('option', { value: status, text: READING_STATUS_LABELS[status] }));
+    statusSelect.append(h('option', { value: status, text: t(`status_${status}`) }));
   }
   statusSelect.addEventListener('change', () => {
     const status = statusSelect.value;
@@ -1412,6 +1893,8 @@ function renderBulkBar() {
     bulkButton(allLater ? 'UNMARK LATER' : 'MARK LATER', 'later'),
     bulkButton('OPEN', 'open'),
     bulkButton('TRASH', 'trash', 'btn btn-danger btn-small'),
+    bulkButton(t('bulk_workspace'), 'workspace'),
+    bulkButton(t('session_save_as'), 'session'),
     bulkButton('ALL RESULTS', 'all'),
     bulkButton('NONE', 'none'),
   );
@@ -1429,18 +1912,35 @@ function bulkButton(label, action, className = 'btn btn-ghost btn-small') {
 function renderCounts() {
   const total = state.data?.total ?? 0;
   let label = `${formatNumber(total)} ${plural(total, 'TAB').toUpperCase()}`;
-  if (state.query) label = `${formatNumber(total)} ${plural(total, 'MATCH', 'MATCHES').toUpperCase()}`;
-  else if (state.view === 'trash') label = `${formatNumber(total)} IN TRASH`;
-  else if (state.view === 'recent') label = `${formatNumber(total)} RECENT`;
+  if (state.query) label = tn('count_results', total, { n: formatNumber(total) });
+  else if (state.view === 'trash') label = t('count_in_trash', { n: formatNumber(total) });
+  else if (state.view === 'recent') label = t('count_recent', { n: formatNumber(total) });
+  else if (state.view === 'sessions') label = `${formatNumber(state.sessions.length)} ${t('nav_sessions')}`;
+  else if (state.view === 'stats') label = t('stats_label');
   dom.resultCount.textContent = label;
+  if (dom.navCountSessions) dom.navCountSessions.textContent = formatNumber(state.sessions.length);
 
-  dom.storageLine.textContent = `${formatNumber(state.stats.active)} saved · ${formatNumber(
-    state.stats.folders,
-  )} folders · ${formatNumber(state.stats.trashed)} trashed`;
+  dom.storageLine.textContent = t('storage_line', {
+    saved: formatNumber(state.stats.active),
+    folders: formatNumber(state.stats.folders),
+    trashed: formatNumber(state.stats.trashed),
+  });
 }
 
 function renderContent() {
   const items = state.data?.items || [];
+
+  if (state.view === 'stats') {
+    dom.loadMoreWrap.hidden = true;
+    renderStatsView();
+    return;
+  }
+
+  if (state.view === 'sessions') {
+    dom.loadMoreWrap.hidden = true;
+    renderSessionsView();
+    return;
+  }
 
   if (state.view === 'folders') {
     renderFolderLevel(null);
@@ -1458,7 +1958,7 @@ function renderContent() {
       parts.push(
         h('div', { class: 'subfolder-block' }, [
           h('div', { class: 'subfolder-head' }, [
-            h('span', { text: `${formatNumber(subfolders.length)} SUBFOLDER${subfolders.length === 1 ? '' : 'S'}` }),
+            h('span', { text: t('subfolders_count', { n: formatNumber(subfolders.length) }) }),
           ]),
           folderCollection(subfolders),
         ]),
@@ -1473,8 +1973,8 @@ function renderContent() {
     }
     parts.push(
       h('div', { class: 'empty empty-inline' }, [
-        h('h2', { text: 'NO SAVED TABS HERE YET' }),
-        h('p', { text: 'Save a page into this folder, or pick a subfolder above.' }),
+        h('h2', { text: t('NO SAVED TABS HERE YET') }),
+        h('p', { text: t('Save a page into this folder, or pick a subfolder above.') }),
       ]),
     );
     dom.content.replaceChildren(...parts);
@@ -1514,9 +2014,9 @@ function renderFolderLevel(parentId) {
     dom.content.replaceChildren(
       emptyState({
         mark: '[ FOLDERS ]',
-        title: 'NO WEBSITE FOLDERS YET',
-        text: 'Save a page and CofreTabs files it by website automatically. youtube.com goes to YouTube, github.com to GitHub, and so on.',
-        actions: [actionButton('> ADD A TAB', () => openAddDialog(state.prefill), 'btn-primary')],
+        title: t('NO WEBSITE FOLDERS YET'),
+        text: t('Save a page and CofreTabs files it by website automatically. youtube.com goes to YouTube, github.com to GitHub, and so on.'),
+        actions: [actionButton(t('> ADD A TAB'), () => openAddDialog(state.prefill), 'btn-primary')],
       }),
     );
     return;
@@ -1545,9 +2045,13 @@ function folderCard(folder) {
   ]);
 
   const footer = h('div', { class: 'folder-footer' }, [
-    h('span', { text: folder.lastSavedAt ? `saved ${relativeTime(folder.lastSavedAt)}` : 'no saved tabs' }),
+    h('span', {
+      text: folder.lastSavedAt
+        ? t('folder_saved_ago', { when: relativeTime(folder.lastSavedAt) })
+        : t('folder_no_tabs'),
+    }),
     protectedFolder
-      ? h('span', { class: 'folder-actions folder-actions-note', text: 'BUILT-IN' })
+      ? h('span', { class: 'folder-actions folder-actions-note', text: t('BUILT-IN') })
       : h('div', { class: 'folder-actions' }, [
           h('button', {
             type: 'button',
@@ -1562,13 +2066,13 @@ function folderCard(folder) {
             type: 'button',
             'data-action': 'rename-folder',
             'data-folder-id': folder.id,
-            text: 'RENAME',
+            text: t('RENAME'),
           }),
           h('button', {
             type: 'button',
             'data-action': 'delete-folder',
             'data-folder-id': folder.id,
-            text: 'DELETE',
+            text: t('DELETE'),
           }),
         ]),
   ]);
@@ -1593,13 +2097,13 @@ function folderRow(folder) {
     }, [
       buildFolderIcon(folder, 15),
       h('span', { class: 'folder-name', text: folder.name }),
-      h('span', { class: 'folder-count', text: `${formatNumber(folder.count)} ${plural(folder.count, 'TAB').toUpperCase()}` }),
+      h('span', { class: 'folder-count', text: t('n_tabs', { n: formatNumber(folder.count) }) }),
     ]),
     protectedFolder
-      ? h('span', { class: 'folder-actions folder-actions-note', text: 'BUILT-IN' })
+      ? h('span', { class: 'folder-actions folder-actions-note', text: t('BUILT-IN') })
       : h('div', { class: 'folder-actions' }, [
-          h('button', { type: 'button', 'data-action': 'folder-up', 'data-folder-id': folder.id, 'aria-label': `Move ${folder.name} up`, title: 'Move up', text: '↑' }),
-          h('button', { type: 'button', 'data-action': 'folder-down', 'data-folder-id': folder.id, 'aria-label': `Move ${folder.name} down`, title: 'Move down', text: '↓' }),
+          h('button', { type: 'button', 'data-action': 'folder-up', 'data-folder-id': folder.id, 'aria-label': `Move ${folder.name} up`, title: t('Move up'), text: t('↑') }),
+          h('button', { type: 'button', 'data-action': 'folder-down', 'data-folder-id': folder.id, 'aria-label': `Move ${folder.name} down`, title: t('Move down'), text: t('↓') }),
           h('button', {
             type: 'button',
             'data-action': 'toggle-pin',
@@ -1609,8 +2113,8 @@ function folderRow(folder) {
             title: folder.pinned ? 'Unpin' : 'Pin',
             text: folder.pinned ? 'UNPIN' : 'PIN',
           }),
-          h('button', { type: 'button', 'data-action': 'rename-folder', 'data-folder-id': folder.id, text: 'RENAME' }),
-          h('button', { type: 'button', 'data-action': 'delete-folder', 'data-folder-id': folder.id, text: 'DELETE' }),
+          h('button', { type: 'button', 'data-action': 'rename-folder', 'data-folder-id': folder.id, text: t('RENAME') }),
+          h('button', { type: 'button', 'data-action': 'delete-folder', 'data-folder-id': folder.id, text: t('DELETE') }),
         ]),
   ]);
   row.dataset.dragKind = 'folder';
@@ -1680,7 +2184,7 @@ function tabTitleButton(entry) {
 function statusPill(entry, isTrash) {
   const status = READING_STATUS_LABELS[entry.readingStatus] ? entry.readingStatus : 'unread';
   const glyph = { unread: '○', in_progress: '◐', completed: '●' }[status];
-  const label = READING_STATUS_LABELS[status];
+  const label = t(`status_${status}`);
   if (isTrash) {
     return h('span', { class: `status-pill status-${status}`, text: `${glyph} ${label}` });
   }
@@ -1690,7 +2194,7 @@ function statusPill(entry, isTrash) {
     'data-action': 'cycle-status',
     'data-id': entry.id,
     'aria-label': `Reading status: ${label}. Activate to change it.`,
-    title: 'Reading status: click to cycle Unread → In progress → Completed',
+    title: t('Reading status: click to cycle Unread → In progress → Completed'),
     text: `${glyph} ${label}`,
   });
 }
@@ -1711,7 +2215,7 @@ function tagChips(entry) {
     );
   }
   if (ids.length > max) {
-    nodes.push(h('span', { class: 'tag-chip tag-chip-more', text: `+${ids.length - max}`, title: `${ids.length} tags` }));
+    nodes.push(h('span', { class: 'tag-chip tag-chip-more', text: `+${ids.length - max}`, title: t('tag_overflow', { n: ids.length }) }));
   }
   return nodes;
 }
@@ -1724,11 +2228,13 @@ function tabMeta(entry) {
     h('time', {
       datetime: new Date(entry.createdAt).toISOString(),
       title: formatDateTime(entry.createdAt),
-      text: isTrash ? `trashed ${relativeTime(entry.deletedAt)}` : `saved ${relativeTime(entry.createdAt)}`,
+      text: isTrash
+        ? t('meta_trashed', { when: relativeTime(entry.deletedAt) })
+        : t('meta_saved', { when: relativeTime(entry.createdAt) }),
     }),
     statusPill(entry, isTrash),
-    entry.readLater ? h('span', { class: 'later-flag', text: 'LATER' }) : null,
-    entry.note ? h('span', { class: 'note-flag', text: 'NOTE' }) : null,
+    entry.readLater ? h('span', { class: 'later-flag', text: t('LATER') }) : null,
+    entry.note ? h('span', { class: 'note-flag', text: t('NOTE') }) : null,
   ]);
 }
 
@@ -1744,7 +2250,7 @@ function tabActions(entry) {
         'data-action': 'restore-tab',
         'data-id': entry.id,
         'aria-label': `Restore ${entry.title}`,
-        text: 'RESTORE',
+        text: t('RESTORE'),
       }),
       h('button', {
         class: 'btn btn-danger',
@@ -1752,7 +2258,7 @@ function tabActions(entry) {
         'data-action': 'delete-forever',
         'data-id': entry.id,
         'aria-label': `Delete ${entry.title} permanently`,
-        text: 'DELETE',
+        text: t('DELETE'),
       }),
     );
   } else {
@@ -1774,8 +2280,8 @@ function tabActions(entry) {
         'data-id': entry.id,
         'aria-pressed': entry.readLater ? 'true' : 'false',
         'aria-label': entry.readLater ? `Remove ${entry.title} from Read Later` : `Mark ${entry.title} for later reading`,
-        title: 'Read Later',
-        text: 'LATER',
+        title: t('Read Later'),
+        text: t('LATER'),
       }),
       h('button', {
         class: 'btn btn-ghost',
@@ -1783,7 +2289,7 @@ function tabActions(entry) {
         'data-action': 'edit-tab',
         'data-id': entry.id,
         'aria-label': `Edit ${entry.title}`,
-        text: 'EDIT',
+        text: t('EDIT'),
       }),
       h('button', {
         class: 'btn btn-ghost',
@@ -1791,8 +2297,8 @@ function tabActions(entry) {
         'data-action': 'move-tab',
         'data-id': entry.id,
         'aria-label': `Move ${entry.title} to another folder`,
-        title: 'Move to another folder',
-        text: 'MOVE',
+        title: t('Move to another folder'),
+        text: t('MOVE'),
       }),
       h('button', {
         class: 'btn btn-ghost',
@@ -1800,7 +2306,7 @@ function tabActions(entry) {
         'data-action': 'trash-tab',
         'data-id': entry.id,
         'aria-label': `Move ${entry.title} to trash`,
-        text: 'TRASH',
+        text: t('TRASH'),
       }),
     );
     if (state.sort === 'manual') {
@@ -1811,8 +2317,8 @@ function tabActions(entry) {
           'data-action': 'tab-up',
           'data-id': entry.id,
           'aria-label': `Move ${entry.title} up`,
-          title: 'Move up',
-          text: '↑',
+          title: t('Move up'),
+          text: t('↑'),
         }),
         h('button', {
           class: 'btn btn-ghost',
@@ -1820,8 +2326,8 @@ function tabActions(entry) {
           'data-action': 'tab-down',
           'data-id': entry.id,
           'aria-label': `Move ${entry.title} down`,
-          title: 'Move down',
-          text: '↓',
+          title: t('Move down'),
+          text: t('↓'),
         }),
       );
     }
@@ -1883,30 +2389,38 @@ function emptyState(options = {}) {
   if (state.query) {
     defaults = {
       mark: '[ NO MATCHES ]',
-      title: 'NOTHING FOUND',
-      text: `No saved tabs match “${state.query}”. Search covers titles, URLs, hostnames, folder names and notes.`,
-      actions: [actionButton('CLEAR SEARCH', clearSearch, 'btn-ghost')],
+      title: t('NOTHING FOUND'),
+      text: t('empty_no_match', { q: state.query }),
+      actions: [actionButton(t('CLEAR SEARCH'), clearSearch, 'btn-ghost')],
+    };
+  } else if (state.workspaceId && state.view !== 'trash') {
+    const ws = activeWorkspace();
+    defaults = {
+      mark: '[ WORKSPACE EMPTY ]',
+      title: t('ws_empty_title'),
+      text: ws?.description || t('ws_empty_text'),
+      actions: [actionButton(t('ws_back_all'), () => activateWorkspace(''), 'btn-ghost')],
     };
   } else if (view === 'trash') {
     defaults = {
       mark: '[ TRASH EMPTY ]',
-      title: 'NOTHING IN THE TRASH',
-      text: 'Tabs you move to the trash wait here until you restore or permanently delete them.',
-      actions: [actionButton('OPEN ALL TABS', () => navigate('all'), 'btn-ghost')],
+      title: t('NOTHING IN THE TRASH'),
+      text: t('Tabs you move to the trash wait here until you restore or permanently delete them.'),
+      actions: [actionButton(t('OPEN ALL TABS'), () => navigate('all'), 'btn-ghost')],
     };
   } else if (view === 'folder') {
     defaults = {
       mark: '[ EMPTY FOLDER ]',
-      title: 'THIS FOLDER IS EMPTY',
-      text: 'Saved pages from this website will appear here. You can also move tabs into this folder from the edit dialog.',
-      actions: [actionButton('OPEN ALL TABS', () => navigate('all'), 'btn-ghost')],
+      title: t('THIS FOLDER IS EMPTY'),
+      text: t('Saved pages from this website will appear here. You can also move tabs into this folder from the edit dialog.'),
+      actions: [actionButton(t('OPEN ALL TABS'), () => navigate('all'), 'btn-ghost')],
     };
   } else {
     defaults = {
       mark: '>_',
-      title: 'YOUR VAULT IS EMPTY',
-      text: 'Click the CofreTabs icon while browsing to slide open the panel, review the page, then press SAVE THIS TAB. Everything stays in this browser.',
-      actions: [actionButton('> ADD A TAB', () => openAddDialog(state.prefill), 'btn-primary')],
+      title: t('YOUR VAULT IS EMPTY'),
+      text: t('Click the CofreTabs icon while browsing to slide open the panel, review the page, then press SAVE THIS TAB. Everything stays in this browser.'),
+      actions: [actionButton(t('> ADD A TAB'), () => openAddDialog(state.prefill), 'btn-primary')],
     };
   }
 
@@ -1916,7 +2430,7 @@ function emptyState(options = {}) {
     h('h2', { text: merged.title }),
     h('p', { text: merged.text }),
     merged.actions?.length ? h('div', { class: 'empty-actions' }, merged.actions) : null,
-    h('p', { class: 'empty-hint', text: 'LOCAL ONLY · NO ACCOUNTS · NO ANALYTICS' }),
+    h('p', { class: 'empty-hint', text: t('LOCAL ONLY · NO ACCOUNTS · NO ANALYTICS') }),
   ]);
 }
 
@@ -1937,6 +2451,29 @@ function onContentClick(event) {
   const action = target.getAttribute('data-action');
   const id = target.getAttribute('data-id') || '';
   const folderId = target.getAttribute('data-folder-id') || '';
+
+  if (action === 'session-restore') {
+    const session = sessionById(id);
+    if (session) openSessionRestoreDialog(session);
+    return;
+  }
+  if (action === 'session-edit') {
+    const session = sessionById(id);
+    if (session) openSessionEditDialog(session);
+    return;
+  }
+  if (action === 'session-duplicate') {
+    void duplicateSession(id);
+    return;
+  }
+  if (action === 'session-delete') {
+    void deleteSession(id);
+    return;
+  }
+  if (action === 'stats-reset') {
+    void resetActivityCounters();
+    return;
+  }
 
   if (action === 'open-tab') {
     void openSavedUrl(target.getAttribute('data-url') || '');
@@ -1998,7 +2535,9 @@ function onSearchInput() {
   const query = dom.searchInput.value.trim();
   state.query = query;
   state.limit = PAGE_SIZE;
-  if (state.view === 'folders' && query) state.view = 'all';
+  if ((state.view === 'folders' || state.view === 'sessions' || state.view === 'stats') && query) {
+    state.view = 'all';
+  }
   window.clearTimeout(state.searchTimer);
   state.searchTimer = window.setTimeout(() => {
     void load({ resetLimit: true });
@@ -2017,10 +2556,15 @@ function findEntry(id) {
   return state.data.items.find((entry) => entry.id === id) || null;
 }
 
+/** Currently selected, still-visible entries (bulk actions, session save). */
+function selectedEntries() {
+  return [...state.selection.ids].map(findEntry).filter(Boolean);
+}
+
 async function openSavedUrl(url) {
   const safe = safeHttpUrlForOpening(url);
   if (!safe) {
-    showToast('This saved entry does not have a valid http(s) URL.', { tone: 'error' });
+    showToast(t('This saved entry does not have a valid http(s) URL.'), { tone: 'error' });
     return;
   }
   try {
@@ -2032,7 +2576,7 @@ async function openSavedUrl(url) {
       /* best-effort metadata */
     }
   } catch {
-    showToast('The browser could not open that page.', { tone: 'error' });
+    showToast(t('The browser could not open that page.'), { tone: 'error' });
   }
 }
 
@@ -2053,7 +2597,7 @@ async function trashEntry(id) {
     });
     await load({ resetLimit: false });
     refreshBadge();
-    toastUndo(`Moved to Trash. Nothing was permanently deleted${entry ? ` — “${entry.title}”` : ''}.`, undo);
+    toastUndo(t('toast_trash_undo', { extra: entry ? ` — “${entry.title}”` : '' }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not move that tab to the trash.', { tone: 'error' });
   }
@@ -2065,7 +2609,7 @@ async function restoreEntry(id) {
     await vault.restoreTab(id);
     await load({ resetLimit: false });
     refreshBadge();
-    showToast('Tab restored to its website folder.');
+    showToast(t('Tab restored to its website folder.'));
   } catch (error) {
     showToast(error?.message || 'Could not restore that tab.', { tone: 'error' });
   }
@@ -2117,7 +2661,7 @@ function openMoveMenu(button) {
 
   const destinations = state.folders.filter((folder) => !isFavoritesFolder(folder));
   if (!destinations.length) {
-    showToast('Create a folder first, then move tabs into it.', { tone: 'error' });
+    showToast(t('Create a folder first, then move tabs into it.'), { tone: 'error' });
     return;
   }
 
@@ -2162,7 +2706,7 @@ function openMoveMenu(button) {
       });
       refreshBadge();
       const folder = state.folders.find((candidate) => candidate.id === destination);
-      toastUndo(`Moved to ${folder?.name || 'folder'}.`, undo);
+      toastUndo(t('toast_moved_to', { name: folder?.name || 'folder' }), undo);
     } catch (error) {
       showToast(error?.message || 'Could not move that tab.', { tone: 'error' });
     } finally {
@@ -2187,7 +2731,7 @@ async function deleteForever(id) {
   if (!id) return;
   const entry = findEntry(id);
   const confirmed = await confirmDialog({
-    title: 'DELETE PERMANENTLY?',
+    title: t('DELETE PERMANENTLY?'),
     message: `“${entry?.title || 'This saved tab'}” will be removed from the vault and cannot be recovered. Export a backup first if you are unsure.`,
     confirmLabel: 'DELETE FOREVER',
     danger: true,
@@ -2198,7 +2742,7 @@ async function deleteForever(id) {
     await vault.deleteForever(id);
     await load({ resetLimit: false });
     refreshBadge();
-    showToast('Permanently deleted.');
+    showToast(t('Permanently deleted.'));
   } catch (error) {
     showToast(error?.message || 'Could not delete that tab.', { tone: 'error' });
   }
@@ -2208,7 +2752,7 @@ async function emptyTrash() {
   const count = state.stats.trashed;
   if (!count) return;
   const confirmed = await confirmDialog({
-    title: 'EMPTY THE TRASH?',
+    title: t('EMPTY THE TRASH?'),
     message: `This permanently deletes ${formatNumber(count)} trashed ${plural(
       count,
       'tab',
@@ -2222,7 +2766,7 @@ async function emptyTrash() {
     const result = await vault.emptyTrash();
     await load({ resetLimit: true });
     refreshBadge();
-    showToast(`Trash emptied. ${result.deleted} ${plural(result.deleted, 'tab')} permanently deleted.`);
+    showToast(t('toast_trash_emptied', { n: result.deleted }));
   } catch (error) {
     showToast(error?.message || 'Could not empty the trash.', { tone: 'error' });
   }
@@ -2232,7 +2776,7 @@ async function deleteFolder(folder) {
   const subfolders = childrenOf(state.folders, folder.id);
   const descendantCount = subfolders.length;
   const confirmed = await confirmDialog({
-    title: 'DELETE FOLDER?',
+    title: t('DELETE FOLDER?'),
     message: descendantCount
       ? `Deleting “${folder.name}” moves its ${formatNumber(folder.count)} active ${plural(
           folder.count,
@@ -2305,7 +2849,7 @@ async function onAddSubmit(event) {
   hideError(dom.addError);
   const url = dom.addUrl.value.trim();
   if (!parsePageUrl(url)) {
-    showError(dom.addError, 'Enter a complete http(s) URL, for example https://example.com/page.');
+    showError(dom.addError, t('Enter a complete http(s) URL, for example https://example.com/page.'));
     return;
   }
 
@@ -2331,7 +2875,7 @@ async function onAddSubmit(event) {
     dom.formAdd.reset();
     await load({ resetLimit: true });
     refreshBadge();
-    showToast(`Saved to ${result.folder?.name || 'your vault'}.`);
+    showToast(t('toast_saved_to', { folder: result.folder?.name || 'your vault' }));
   } catch (error) {
     showError(dom.addError, error?.message || 'The local vault could not save that page.');
     dom.addSubmit.disabled = false;
@@ -2382,7 +2926,7 @@ async function onEditSubmit(event) {
   hideError(dom.editError);
   const title = dom.editTitle.value.trim();
   if (!title) {
-    showError(dom.editError, 'A saved tab needs a title. Use the page title or a short label.');
+    showError(dom.editError, t('A saved tab needs a title. Use the page title or a short label.'));
     return;
   }
 
@@ -2425,7 +2969,7 @@ async function onEditSubmit(event) {
     await refreshTags();
     await load({ resetLimit: false });
     refreshBadge();
-    showToast('Saved tab updated.');
+    showToast(t('Saved tab updated.'));
   } catch (error) {
     showError(dom.editError, error?.message || 'Could not update that saved tab.');
     dom.editSubmit.disabled = false;
@@ -2488,7 +3032,7 @@ async function onFolderSubmit(event) {
   hideError(dom.folderError);
   const name = dom.folderName.value.trim();
   if (!name) {
-    showError(dom.folderError, 'Folder names cannot be empty.');
+    showError(dom.folderError, t('Folder names cannot be empty.'));
     return;
   }
   if (state.folderDialogMode !== 'create' && !state.folderEditingId) return;
@@ -2525,7 +3069,7 @@ async function onFolderSubmit(event) {
       dom.dialogFolder.close();
       await load({ resetLimit: false });
       refreshBadge();
-      showToast('Folder updated.');
+      showToast(t('Folder updated.'));
     }
   } catch (error) {
     showError(dom.folderError, error?.message || 'Could not save that folder.');
@@ -2563,7 +3107,7 @@ async function exportBackup() {
   try {
     const backup = await vault.exportBackup(state.version);
     if (!backup.counts.tabs) {
-      showToast('Your vault is empty — nothing to export yet.', { tone: 'error' });
+      showToast(t('Your vault is empty — nothing to export yet.'), { tone: 'error' });
       return;
     }
     const json = JSON.stringify(backup, null, 2);
@@ -2619,7 +3163,7 @@ async function readImportFile() {
   if (!file) return;
 
   if (file.size > MAX_IMPORT_BYTES) {
-    showError(dom.importError, 'That backup file is too large to import safely.');
+    showError(dom.importError, t('That backup file is too large to import safely.'));
     return;
   }
 
@@ -2629,7 +3173,7 @@ async function readImportFile() {
     try {
       raw = JSON.parse(text);
     } catch {
-      showError(dom.importError, 'That file is not valid JSON. Choose a CofreTabs backup file.');
+      showError(dom.importError, t('That file is not valid JSON. Choose a CofreTabs backup file.'));
       return;
     }
     const normalized = normalizeBackupData(raw);
@@ -2647,12 +3191,12 @@ function renderImportPreview(file, normalized) {
   const trashed = normalized.tabs.filter((entry) => Boolean(entry.deletedAt)).length;
   dom.importPreview.replaceChildren(
     h('div', {}, [
-      h('strong', { text: 'READY TO IMPORT' }),
+      h('strong', { text: t('READY TO IMPORT') }),
       document.createTextNode(` — ${formatNumber(normalized.tabs.length)} ${plural(normalized.tabs.length, 'tab')}, `),
       document.createTextNode(`${formatNumber(normalized.folders.length)} ${plural(normalized.folders.length, 'folder')}`),
       document.createTextNode(trashed ? ` (${trashed} in trash)` : ''),
     ]),
-    h('div', { text: `file: ${file.name}` }),
+    h('div', { text: t('import_file_label', { name: file.name }) }),
     h('div', {
       text: normalized.meta.exportedAt ? `exported: ${normalized.meta.exportedAt}` : 'export date not recorded',
     }),
@@ -2817,7 +3361,7 @@ async function deleteSmartFolder(id) {
   const def = state.smartDefs.find((candidate) => candidate.id === id);
   if (!def) return;
   const confirmed = await confirmDialog({
-    title: 'DELETE SMART FOLDER?',
+    title: t('DELETE SMART FOLDER?'),
     message: `“${def.name}” will be removed. Smart folders are only saved views — none of the matching pages are deleted.`,
     confirmLabel: 'DELETE SMART FOLDER',
   });
@@ -2835,7 +3379,7 @@ async function deleteSmartFolder(id) {
   });
   if (state.view === 'smart' && state.smartId === id) navigate('all');
   else await load({ resetLimit: false });
-  toastUndo(`Smart folder “${def.name}” deleted.`, undo);
+  toastUndo(t('toast_smart_deleted', { name: def.name }), undo);
 }
 
 function openSmartDialog() {
@@ -2850,7 +3394,7 @@ function openSmartDialog() {
 }
 
 function smartFieldSelect(current) {
-  const select = h('select', { class: 'smart-field', 'aria-label': 'Condition field' });
+  const select = h('select', { class: 'smart-field', 'aria-label': t('Condition field') });
   for (const [key, meta] of Object.entries(SMART_CONDITION_FIELDS)) {
     select.append(h('option', { value: key, text: meta.label, selected: key === current ? true : null }));
   }
@@ -2858,7 +3402,7 @@ function smartFieldSelect(current) {
 }
 
 function smartOperatorSelect(field, current) {
-  const select = h('select', { class: 'smart-op', 'aria-label': 'Condition operator' });
+  const select = h('select', { class: 'smart-op', 'aria-label': t('Condition operator') });
   const labels = {
     is: 'is',
     is_not: 'is not',
@@ -2879,23 +3423,23 @@ function smartOperatorSelect(field, current) {
 function smartValueControl(field, operator, value) {
   const meta = SMART_CONDITION_FIELDS[field];
   if (meta.type === 'boolean') {
-    return h('select', { class: 'smart-value', 'aria-label': 'Condition value' }, [
-      h('option', { value: 'true', text: 'Yes', selected: value !== false ? true : null }),
-      h('option', { value: 'false', text: 'No', selected: value === false ? true : null }),
+    return h('select', { class: 'smart-value', 'aria-label': t('Condition value') }, [
+      h('option', { value: 'true', text: t('Yes'), selected: value !== false ? true : null }),
+      h('option', { value: 'false', text: t('No'), selected: value === false ? true : null }),
     ]);
   }
   if (meta.type === 'enum') {
-    const select = h('select', { class: 'smart-value', 'aria-label': 'Reading status' });
+    const select = h('select', { class: 'smart-value', 'aria-label': t('Reading status') });
     for (const status of meta.values) {
       select.append(
-        h('option', { value: status, text: READING_STATUS_LABELS[status], selected: status === value ? true : null }),
+        h('option', { value: status, text: t(`status_${status}`), selected: status === value ? true : null }),
       );
     }
     return select;
   }
   if (meta.type === 'folder') {
-    const select = h('select', { class: 'smart-value', 'aria-label': 'Folder' }, [
-      h('option', { value: '', text: 'Choose a folder…' }),
+    const select = h('select', { class: 'smart-value', 'aria-label': t('Folder') }, [
+      h('option', { value: '', text: t('Choose a folder…') }),
     ]);
     for (const folder of state.folders) {
       if (isFavoritesFolder(folder)) continue;
@@ -2910,7 +3454,7 @@ function smartValueControl(field, operator, value) {
     return select;
   }
   if (meta.type === 'tag') {
-    const select = h('select', { class: 'smart-value', 'aria-label': 'Tag' }, [
+    const select = h('select', { class: 'smart-value', 'aria-label': t('Tag') }, [
       h('option', { value: '', text: state.tags.length ? 'Choose a tag…' : 'Create a tag first…' }),
     ]);
     for (const tag of state.tags) {
@@ -2925,25 +3469,25 @@ function smartValueControl(field, operator, value) {
         type: 'number',
         min: '1',
         max: '3650',
-        placeholder: 'days',
+        placeholder: t('days'),
         value: value != null ? String(value) : '',
-        'aria-label': 'Days',
+        'aria-label': t('Days'),
       });
     }
     return h('input', {
       class: 'smart-value',
       type: 'date',
       value: /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : '',
-      'aria-label': 'Date',
+      'aria-label': t('Date'),
     });
   }
   return h('input', {
     class: 'smart-value',
     type: 'text',
     maxlength: '200',
-    placeholder: 'value',
+    placeholder: t('value'),
     value: value != null ? String(value) : '',
-    'aria-label': 'Condition value',
+    'aria-label': t('Condition value'),
     ...(field === 'tag' ? { list: 'tag-suggestions' } : {}),
   });
 }
@@ -2971,9 +3515,9 @@ function addConditionRow(condition = null) {
   const remove = h('button', {
     class: 'tag-mini',
     type: 'button',
-    'aria-label': 'Remove condition',
-    title: 'Remove condition',
-    text: '×',
+    'aria-label': t('Remove condition'),
+    title: t('Remove condition'),
+    text: t('×'),
     onclick: () => row.remove(),
   });
 
@@ -3014,7 +3558,7 @@ async function onSmartSubmit(event) {
   state.smartDefs.push(def);
   await saveSmartDefs();
   dom.dialogSmart.close();
-  showToast(`Smart folder “${def.name}” created.`);
+  showToast(t('toast_smart_created', { name: def.name }));
   openSmart(def.id);
 }
 
@@ -3041,7 +3585,7 @@ function toastUndo(message, entry, tone) {
         return;
       }
       refreshBadge();
-      showToast('Undone.');
+      showToast(t('Undone.'));
     },
   });
 }
@@ -3113,7 +3657,7 @@ async function cycleStatus(id) {
       }
     });
     await load({ resetLimit: false });
-    toastUndo(`Reading status: ${READING_STATUS_LABELS[next]}.`, undo);
+    toastUndo(t('toast_status_set', { status: t(`status_${next}`) }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not change the reading status.', { tone: 'error' });
   }
@@ -3227,7 +3771,7 @@ async function reorderSiblingFolder(id, direction) {
 function ensureFilters() {
   if (!state.filters) {
     state.filters = {
-      text: '',
+      text: t(''),
       filters: {
         tags: [],
         domain: null,
@@ -3323,7 +3867,7 @@ async function startTagRename(tagId) {
         await vault.renameTag(tagId, next);
         await refreshTags();
         await load({ resetLimit: false });
-        showToast(`Tag renamed to “${next}”. Every assignment was kept.`);
+        showToast(t('toast_tag_renamed', { name: next }));
         return;
       } catch (error) {
         showToast(error?.message || 'Could not rename that tag.', { tone: 'error' });
@@ -3348,7 +3892,7 @@ async function deleteTagFlow(tagId) {
   const tag = state.tags.find((candidate) => candidate.id === tagId);
   if (!tag) return;
   const confirmed = await confirmDialog({
-    title: 'DELETE TAG?',
+    title: t('DELETE TAG?'),
     message: `Deleting “${tag.name}” removes it from ${formatNumber(tag.count)} ${plural(
       tag.count,
       'tab',
@@ -3372,7 +3916,7 @@ async function deleteTagFlow(tagId) {
         return { ok: false, message: error?.message || 'That tag could not be restored.' };
       }
     });
-    toastUndo(`Tag “${result.deletedTag}” deleted. The pages were not affected.`, undo);
+    toastUndo(t('toast_tag_deleted', { name: result.deletedTag }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not delete that tag.', { tone: 'error' });
   }
@@ -3415,6 +3959,20 @@ async function onBulkAction(action) {
     case 'untag':
       showBulkTagPicker('remove');
       return;
+    case 'workspace':
+      showWorkspacePicker();
+      return;
+    case 'session': {
+      const entries = selectedEntries().map((entry) => ({
+        url: entry.url,
+        title: entry.title,
+        pinned: false,
+        active: false,
+        windowIndex: 0,
+      }));
+      if (entries.length) openSessionSaveDialog(entries, { closeable: false });
+      return;
+    }
     default:
       return;
   }
@@ -3471,7 +4029,7 @@ async function bulkSetStatus(status, ids = [...state.selection.ids]) {
       }
     });
     await load({ resetLimit: false });
-    toastUndo(`${result.updated} ${plural(result.updated, 'tab')} set to ${READING_STATUS_LABELS[status]}.`, undo);
+    toastUndo(t('toast_bulk_status', { n: result.updated, status: t(`status_${status}`) }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not change the reading status.', { tone: 'error' });
   }
@@ -3537,14 +4095,14 @@ async function bulkOpen(ids) {
     .filter(Boolean)
     .filter((entry) => safeHttpUrlForOpening(entry.url));
   if (!entries.length) {
-    showToast('None of the selected entries have a valid http(s) URL.', { tone: 'error' });
+    showToast(t('None of the selected entries have a valid http(s) URL.'), { tone: 'error' });
     return;
   }
   const MAX_BULK_OPEN = 25;
   const usable = entries.slice(0, MAX_BULK_OPEN);
   if (usable.length > 3 || entries.length > usable.length) {
     const confirmed = await confirmDialog({
-      title: 'OPEN SELECTED TABS?',
+      title: t('OPEN SELECTED TABS?'),
       message: `This will open ${usable.length} ${plural(
         usable.length,
         'tab',
@@ -3570,12 +4128,12 @@ async function bulkOpen(ids) {
       break;
     }
   }
-  showToast(`Opened ${opened} ${plural(opened, 'tab')}.`);
+  showToast(t('toast_opened', { n: opened }));
 }
 
 async function bulkTrash(ids) {
   const confirmed = await confirmDialog({
-    title: 'MOVE SELECTED TO TRASH?',
+    title: t('MOVE SELECTED TO TRASH?'),
     message: `${formatNumber(ids.length)} selected ${plural(
       ids.length,
       'tab',
@@ -3605,7 +4163,7 @@ async function bulkTrash(ids) {
     await load({ resetLimit: false });
     refreshBadge();
     const skipped = result.missing?.length ? ` ${result.missing.length} could not be found.` : '';
-    toastUndo(`${result.trashed} ${plural(result.trashed, 'tab')} moved to Trash.${skipped}`, undo);
+    toastUndo(t('toast_bulk_trashed', { n: result.trashed, extra: skipped }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not move the selected tabs to Trash.', { tone: 'error' });
   }
@@ -3627,7 +4185,7 @@ async function bulkRestore(ids) {
     clearSelection();
     await load({ resetLimit: false });
     refreshBadge();
-    toastUndo(`${result.restored} ${plural(result.restored, 'tab')} restored.`, undo);
+    toastUndo(t('toast_bulk_restored', { n: result.restored }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not restore the selected tabs.', { tone: 'error' });
   }
@@ -3635,7 +4193,7 @@ async function bulkRestore(ids) {
 
 async function bulkDelete(ids) {
   const confirmed = await confirmDialog({
-    title: 'DELETE SELECTED FOREVER?',
+    title: t('DELETE SELECTED FOREVER?'),
     message: `${formatNumber(ids.length)} selected ${plural(
       ids.length,
       'tab',
@@ -3645,7 +4203,7 @@ async function bulkDelete(ids) {
   });
   if (!confirmed) return;
   if (confirmed.extra !== true) {
-    showToast('Tick the confirmation box first — permanent deletion needs an explicit acknowledgement.', {
+    showToast(t('Tick the confirmation box first — permanent deletion needs an explicit acknowledgement.'), {
       tone: 'error',
     });
     return;
@@ -3655,7 +4213,7 @@ async function bulkDelete(ids) {
     clearSelection();
     await load({ resetLimit: false });
     refreshBadge();
-    showToast(`${result.deleted} ${plural(result.deleted, 'tab')} permanently deleted. This could not be undone.`);
+    showToast(t('toast_deleted_forever', { n: result.deleted }));
   } catch (error) {
     showToast(error?.message || 'Could not delete the selected tabs.', { tone: 'error' });
   }
@@ -3678,10 +4236,10 @@ function showBulkTagPicker(mode) {
     select.append(h('option', { value: tag.id, text: tag.name }));
   }
   if (mode === 'add') {
-    select.append(h('option', { value: '__new__', text: '+ New tag…' }));
+    select.append(h('option', { value: '__new__', text: t('+ New tag…') }));
   }
   if (!state.tags.length && mode === 'remove') {
-    showToast('No tags exist yet.', { tone: 'error' });
+    showToast(t('No tags exist yet.'), { tone: 'error' });
     return;
   }
 
@@ -3694,8 +4252,8 @@ function showBulkTagPicker(mode) {
         type: 'text',
         maxlength: '40',
         list: 'tag-suggestions',
-        placeholder: 'new tag, Enter',
-        'aria-label': 'New tag name',
+        placeholder: t('new tag, Enter'),
+        'aria-label': t('New tag name'),
       });
       select.replaceWith(input);
       input.focus();
@@ -3754,8 +4312,8 @@ async function applyBulkTag(tagId, mode) {
     });
     await refreshTags();
     await load({ resetLimit: false });
-    const verb = mode === 'remove' ? 'removed from' : 'added to';
-    toastUndo(`${result.updated} ${plural(result.updated, 'tab')} ${verb} “${tag?.name || 'tag'}”.`, undo);
+    const verb = t(mode === 'remove' ? 'verb_removed' : 'verb_added');
+    toastUndo(t('toast_bulk_tag', { n: result.updated, verb, name: tag?.name || 'tag' }), undo);
   } catch (error) {
     showToast(error?.message || 'Could not update those tags.', { tone: 'error' });
   }
@@ -3772,7 +4330,7 @@ function renderEditTags() {
       h('button', {
         type: 'button',
         'aria-label': `Remove tag ${tag ? tag.name : ''}`,
-        text: '×',
+        text: t('×'),
         onclick: () => {
           state.editTags = (state.editTags || []).filter((id) => id !== tagId);
           renderEditTags();
@@ -3811,7 +4369,7 @@ async function addEditTagFromInput() {
 
 function populateFolderParents(excludeId = null) {
   dom.folderParent.replaceChildren();
-  dom.folderParent.append(h('option', { value: '', text: '— Root level —' }));
+  dom.folderParent.append(h('option', { value: '', text: t('— Root level —') }));
   const excluded = excludeId
     ? new Set([excludeId, ...childrenOf(state.folders, excludeId).map((folder) => folder.id)])
     : new Set();
@@ -3832,8 +4390,8 @@ function populateFolderIcons() {
         class: 'folder-icon-btn',
         type: 'button',
         'data-icon': '',
-        'aria-label': 'Default folder icon',
-        title: 'Default',
+        'aria-label': t('Default folder icon'),
+        title: t('Default'),
       },
       [folderIconSvg('default', 18)],
     ),
@@ -4089,9 +4647,9 @@ async function moveFolderTo(folderId, parentId) {
     });
     await load({ resetLimit: false });
     const destination = parentId
-      ? `into “${state.folders.find((candidate) => candidate.id === parentId)?.name || 'folder'}”`
-      : 'to the root level';
-    toastUndo(`“${folder.name}” moved ${destination}.`, undo);
+      ? t('dest_into', { name: state.folders.find((candidate) => candidate.id === parentId)?.name || 'folder' })
+      : t('dest_root');
+    toastUndo(t('toast_folder_moved', { name: folder.name, destination }), undo);
   } catch (error) {
     showToast(error?.message || 'That folder move is not allowed.', { tone: 'error' });
     await load({ resetLimit: false });
@@ -4105,5 +4663,2196 @@ function wireDragEvents() {
     surface.addEventListener('dragleave', onDragLeave);
     surface.addEventListener('drop', onDrop);
     surface.addEventListener('dragend', onDragEnd);
+  }
+}
+
+// ------------------------------------------------- multi-tab save (018)
+
+async function startMultiSaveFlow() {
+  // Already-granted permissions never need a prompt (and never need a
+  // gesture); otherwise the request must begin inside the click's user
+  // activation. Denied permission degrades to an explanatory block; nothing
+  // else in CofreTabs depends on it.
+  let granted = false;
+  try {
+    granted = await chrome.permissions.contains({ permissions: ['tabs'] });
+    if (!granted) granted = await chrome.permissions.request({ permissions: ['tabs'] });
+  } catch {
+    granted = false;
+  }
+  resetMultiDialog(granted);
+  dom.dialogMulti.showModal();
+  if (granted) await refreshMultiTabs();
+}
+
+function resetMultiDialog(granted) {
+  hideError(dom.multiError);
+  dom.multiResults.hidden = true;
+  dom.multiResults.replaceChildren();
+  dom.multiPermission.hidden = granted;
+  dom.multiPermissionDenied.hidden = true;
+  dom.multiBody.hidden = !granted;
+  dom.multiNewFolderWrap.hidden = true;
+  dom.multiCloseDups.checked = false;
+  state.multiTabs = [];
+  state.multiBusy = false;
+  state.multiRestricted = 0;
+  state.multiIncognito = 0;
+  if (granted) populateMultiDestination();
+}
+
+async function grantMultiPermission() {
+  let granted = false;
+  try {
+    granted = await chrome.permissions.request({ permissions: ['tabs'] });
+  } catch {
+    granted = false;
+  }
+  if (!granted) {
+    dom.multiPermissionDenied.hidden = false;
+    return;
+  }
+  dom.multiPermission.hidden = true;
+  dom.multiBody.hidden = false;
+  populateMultiDestination();
+  await refreshMultiTabs();
+}
+
+function populateMultiDestination() {
+  const select = dom.multiDestination;
+  const previous = select.value;
+  select.replaceChildren();
+  select.append(h('option', { value: 'auto', text: t('dest_auto') }));
+  for (const folder of state.folders) {
+    if (isFavoritesFolder(folder)) continue;
+    select.append(
+      h('option', { value: folder.id, text: pathLabel(state.folders, folder.id, ' / ') }),
+    );
+  }
+  select.append(h('option', { value: '__new__', text: t('dest_new_folder') }));
+  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+}
+
+async function refreshMultiTabs() {
+  try {
+    const [tabs, currentWindow] = await Promise.all([
+      chrome.tabs.query({}),
+      chrome.windows.getCurrent().catch(() => null),
+    ]);
+    const { savable, restricted, incognitoCount } = classifyOpenTabs(tabs);
+    const savedFlags = await Promise.all(
+      savable.map((tab) =>
+        vault.findByUrl(tab.url).then((entry) => Boolean(entry)).catch(() => false),
+      ),
+    );
+    state.multiAllTabs = tabs.filter((tab) => !tab.incognito && !(tab.url || '').startsWith('chrome-extension://'));
+    state.multiCurrentWindow = currentWindow?.id ?? null;
+    state.multiRestricted = restricted.length;
+    state.multiIncognito = incognitoCount;
+    state.multiTabs = savable.map((tab, index) => ({
+      id: tab.id,
+      windowId: tab.windowId,
+      active: tab.active === true,
+      current: currentWindow ? tab.windowId === currentWindow.id : false,
+      title: String(tab.title || tab.url || '').slice(0, 160),
+      url: tab.url,
+      favicon:
+        typeof tab.favIconUrl === 'string' && tab.favIconUrl.startsWith('data:image/')
+          ? tab.favIconUrl
+          : '',
+      saved: savedFlags[index],
+      selected: false,
+    }));
+    renderMultiList();
+    updateMultiCount();
+  } catch (error) {
+    showError(dom.multiError, errText(error) || t('multi_no_tabs'));
+  }
+}
+
+function renderMultiList() {
+  const list = dom.multiList;
+  list.replaceChildren();
+  const hidden = [];
+  if (state.multiRestricted) hidden.push(t('multi_hidden_note', { restricted: state.multiRestricted, incognito: 0 }));
+  if (state.multiIncognito) {
+    hidden.push(
+      t('multi_hidden_note', { restricted: state.multiRestricted, incognito: state.multiIncognito }),
+    );
+  }
+  dom.multiNote.hidden = hidden.length === 0;
+  dom.multiNote.textContent = hidden.join(' ');
+
+  if (!state.multiTabs.length) {
+    list.append(h('span', { class: 'folder-empty', text: t('multi_no_tabs') }));
+    return;
+  }
+  for (const item of state.multiTabs) {
+    const checkbox = h('input', {
+      type: 'checkbox',
+      class: 'row-select',
+      'data-multi-id': String(item.id),
+      checked: item.selected ? true : null,
+      'aria-label': `Select ${item.title}`,
+    });
+    const monogram = item.favicon
+      ? h('img', { class: 'multi-favicon', src: item.favicon, alt: '', width: '16', height: '16' })
+      : h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: monogramFor(item.title) });
+    const badges = [];
+    if (item.current) badges.push(h('span', { class: 'multi-badge', text: t('multi_current_window') }));
+    if (item.saved) badges.push(h('span', { class: 'multi-badge is-saved', text: t('multi_badge_saved') }));
+
+    const row = h('label', { class: 'multi-row', 'data-current': item.current ? 'true' : null }, [
+      checkbox,
+      monogram,
+      h('span', { class: 'multi-text' }, [
+        h('span', { class: 'multi-title', text: item.title, title: item.title }),
+        h('span', { class: 'multi-url', text: shortHost(item.url) }),
+      ]),
+      ...badges,
+    ]);
+    list.append(row);
+  }
+}
+
+function monogramFor(text) {
+  const clean = String(text || '?').trim();
+  return (clean[0] || '?').toUpperCase();
+}
+
+function shortHost(url) {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return String(url || '').slice(0, 60);
+  }
+}
+
+function updateMultiCount() {
+  const count = state.multiTabs.filter((item) => item.selected).length;
+  dom.multiCount.textContent = t('multi_count', { n: count });
+  dom.multiSave.disabled = count === 0 || state.multiBusy;
+  dom.multiSaveClose.disabled = count === 0 || state.multiBusy;
+}
+
+function setMultiSelection(predicate) {
+  for (const item of state.multiTabs) item.selected = predicate(item);
+  renderMultiList();
+  updateMultiCount();
+}
+
+async function runMultiSave(closeMode) {
+  if (state.multiBusy) return;
+  const selected = state.multiTabs.filter((item) => item.selected);
+  if (!selected.length) {
+    showError(dom.multiError, t('multi_none'));
+    return;
+  }
+  hideError(dom.multiError);
+
+  // Destination: automatic domain folder, an existing folder, or a new one.
+  let folderId = null;
+  const destination = dom.multiDestination.value;
+  if (destination === '__new__') {
+    const name = dom.multiNewFolder.value.trim();
+    if (!name) {
+      showError(dom.multiError, t('multi_folder_error'));
+      dom.multiNewFolder.focus();
+      return;
+    }
+    try {
+      const folder = await vault.createFolder(name);
+      folderId = folder.id;
+    } catch (error) {
+      showError(dom.multiError, errText(error));
+      return;
+    }
+  } else if (destination && destination !== 'auto') {
+    folderId = destination;
+  }
+  const closeDups = dom.multiCloseDups.checked;
+
+  if (closeMode) {
+    const titles = selected.slice(0, 8).map((item) => `\u2022 ${item.title}`);
+    if (selected.length > 8) titles.push(`\u2022 +${selected.length - 8}`);
+    const collapseWindows = windowsThatWouldClose(state.multiAllTabs || [], selected.map((item) => item.id));
+    let message = t('multi_close_confirm', { titles: titles.join('\n') });
+    if (collapseWindows.length) message += `\n\n${t('multi_window_warn')}`;
+    const confirmed = await confirmDialog({
+      title: t('multi_confirm_title'),
+      message,
+      confirmLabel: t('multi_confirm_close', { n: selected.length }),
+      danger: true,
+    });
+    if (!confirmed) return;
+  }
+
+  state.multiBusy = true;
+  updateMultiCount();
+  dom.multiSave.textContent = t('multi_running');
+  dom.multiSaveClose.textContent = t('multi_running');
+
+  const results = { saved: 0, already: 0, failed: 0, closed: 0, closeFailed: 0 };
+  const closeIds = [];
+  for (const item of selected) {
+    try {
+      const res = await vault.saveTab(
+        folderId ? { url: item.url, title: item.title, folderId } : { url: item.url, title: item.title },
+      );
+      if (res.duplicate) {
+        results.already += 1;
+        if (closeMode && closeDups) closeIds.push(item.id);
+      } else {
+        results.saved += 1;
+        if (closeMode) closeIds.push(item.id);
+      }
+    } catch {
+      results.failed += 1;
+    }
+  }
+  if (results.saved > 0) {
+    try {
+      await vault.recordActivity('tabsSavedBulk', results.saved);
+    } catch {
+      /* counters are best-effort */
+    }
+  }
+  if (closeMode) {
+    for (const id of closeIds) {
+      try {
+        await chrome.tabs.remove(id);
+        results.closed += 1;
+      } catch {
+        results.closeFailed += 1; // the tab vanished or the browser refused
+      }
+    }
+  }
+
+  state.multiBusy = false;
+  dom.multiSave.textContent = t('multi_save');
+  dom.multiSaveClose.textContent = t('multi_save_close');
+  renderMultiResults(results, closeMode);
+  refreshBadge();
+  await load({ resetLimit: false });
+  // Re-query so closed tabs disappear and saved badges appear.
+  await refreshMultiTabs();
+}
+
+function renderMultiResults(results, closeMode) {
+  const lines = [
+    t('multi_result_saved', { n: results.saved }),
+    t('multi_result_already', { n: results.already }),
+    t('multi_result_failed', { n: results.failed }),
+  ];
+  if (closeMode) {
+    lines.push(t('multi_result_closed', { n: results.closed }));
+    lines.push(t('multi_result_close_failed', { n: results.closeFailed }));
+  }
+  dom.multiResults.hidden = false;
+  dom.multiResults.replaceChildren(
+    ...lines.map((line) => h('div', { class: 'multi-result-line', text: line })),
+  );
+}
+
+// ------------------------------------------------------- workspaces (019)
+
+function loadWorkspacePreference() {
+  try {
+    return localStorage.getItem('cofretabs.workspace') || '';
+  } catch {
+    return '';
+  }
+}
+
+function persistWorkspacePreference(id) {
+  try {
+    if (id) localStorage.setItem('cofretabs.workspace', id);
+    else localStorage.removeItem('cofretabs.workspace');
+  } catch {
+    /* preference persistence is best-effort */
+  }
+}
+
+async function refreshWorkspaces() {
+  state.workspaces = (await vault.listWorkspaces().catch(() => [])) || [];
+  if (state.workspaceId && !state.workspaces.some((ws) => ws.id === state.workspaceId)) {
+    state.workspaceId = null; // the active workspace was deleted elsewhere
+    persistWorkspacePreference('');
+  }
+  renderWorkspaceSection();
+}
+
+function activeWorkspace() {
+  return state.workspaceId ? state.workspaces.find((ws) => ws.id === state.workspaceId) || null : null;
+}
+
+function renderWorkspaceSection() {
+  const select = dom.workspaceSelect;
+  if (!select) return;
+  const previous = state.workspaceId || '';
+  select.replaceChildren();
+  select.append(h('option', { value: '', text: t('workspace_all') }));
+  for (const ws of state.workspaces) {
+    select.append(
+      h('option', { value: ws.id, text: `${ws.name} · ${localeNumber(ws.tabCount ?? 0)}` }),
+    );
+  }
+  select.value = [...select.options].some((option) => option.value === previous) ? previous : '';
+
+  const active = activeWorkspace();
+  dom.workspaceActions.hidden = !active;
+  dom.workspaceHint.textContent = active
+    ? active.description || t('workspace_active_hint', { n: localeNumber(active.tabCount ?? 0) })
+    : t('workspace_hint');
+}
+
+function activateWorkspace(id) {
+  state.workspaceId = id || null;
+  persistWorkspacePreference(state.workspaceId);
+  clearSelection();
+  void load({ resetLimit: true });
+}
+
+async function openWorkspaceDialog(mode, workspace = null) {
+  hideError(dom.workspaceError);
+  state.workspaceDialogMode = mode;
+  state.workspaceEditingId = mode === 'edit' && workspace ? workspace.id : null;
+  state.workspaceColorTouched = false;
+
+  dom.dialogWorkspaceTitle.textContent = mode === 'edit' ? t('workspace_edit_title') : t('workspace_new_title');
+  dom.workspaceName.value = workspace?.name || '';
+  dom.workspaceDescription.value = workspace?.description || '';
+  dom.workspaceColor.value = workspace?.color || '#39ff72';
+  dom.workspaceEmoji.value = workspace?.emoji || '';
+
+  dom.workspaceIcon.replaceChildren();
+  for (const id of FOLDER_ICON_IDS) {
+    dom.workspaceIcon.append(h('option', { value: id, text: id === 'default' ? t('workspace_icon_default') : id }));
+  }
+  dom.workspaceIcon.value = workspace?.icon || 'default';
+
+  dom.workspaceSubmit.disabled = false;
+  dom.dialogWorkspace.showModal();
+  setTimeout(() => dom.workspaceName.focus(), 0);
+}
+
+async function onWorkspaceSubmit(event) {
+  event.preventDefault();
+  hideError(dom.workspaceError);
+  const name = dom.workspaceName.value.trim();
+  if (!name) {
+    showError(dom.workspaceError, t('workspace_name_required'));
+    return;
+  }
+  const description = dom.workspaceDescription.value.trim();
+  const emoji = normalizeFolderEmoji(dom.workspaceEmoji.value) || null;
+  const icon = normalizeFolderIcon(dom.workspaceIcon.value) || null;
+  const color = state.workspaceColorTouched ? normalizeHex(dom.workspaceColor.value) : null;
+
+  dom.workspaceSubmit.disabled = true;
+  try {
+    if (state.workspaceDialogMode === 'create') {
+      const workspace = await vault.createWorkspace({
+        name,
+        description,
+        color,
+        emoji,
+        icon: icon === 'default' ? null : icon,
+      });
+      const undo = pushUndo('workspace creation', async () => {
+        try {
+          await vault.deleteWorkspace(workspace.id);
+          if (state.workspaceId === workspace.id) activateWorkspace('');
+          else await load({ resetLimit: false });
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, message: errText(error) };
+        }
+      });
+      dom.dialogWorkspace.close();
+      activateWorkspace(workspace.id);
+      toastUndo(t('workspace_created', { name: workspace.name }), undo);
+    } else {
+      const id = state.workspaceEditingId;
+      const current = state.workspaces.find((ws) => ws.id === id);
+      const changes = { name, description, emoji, icon: icon === 'default' ? null : icon };
+      if (color) changes.color = color;
+      const previous = current
+        ? {
+            name: current.name,
+            description: current.description || '',
+            color: current.color,
+            emoji: current.emoji,
+            icon: current.icon,
+          }
+        : null;
+      await vault.updateWorkspace(id, changes);
+      if (previous) {
+        pushUndo('workspace edit', async () => {
+          try {
+            await vault.updateWorkspace(id, previous);
+            await load({ resetLimit: false });
+            return { ok: true };
+          } catch (error) {
+            return { ok: false, message: errText(error) };
+          }
+        });
+      }
+      dom.dialogWorkspace.close();
+      await load({ resetLimit: false });
+      showToast(t('workspace_updated', { name }));
+    }
+  } catch (error) {
+    showError(dom.workspaceError, errText(error));
+    dom.workspaceSubmit.disabled = false;
+  }
+}
+
+async function deleteActiveWorkspace() {
+  const active = activeWorkspace();
+  if (!active) return;
+  const confirmed = await confirmDialog({
+    title: t('workspace_delete_title'),
+    message: t('workspace_delete_confirm', {
+      name: active.name,
+      n: localeNumber(active.tabCount ?? 0),
+    }),
+    confirmLabel: t('delete'),
+  });
+  if (!confirmed) return;
+
+  try {
+    const { workspace } = await vault.deleteWorkspace(active.id);
+    const undo = pushUndo('workspace deletion', async () => {
+      try {
+        await vault.restoreWorkspace(workspace);
+        await load({ resetLimit: false });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, message: errText(error) };
+      }
+    });
+    activateWorkspace('');
+    toastUndo(t('workspace_deleted', { name: workspace.name }), undo);
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+async function openWorkspaceFoldersDialog() {
+  const active = activeWorkspace();
+  if (!active) return;
+  state.wsFolderDraft = new Set(active.folderIds || []);
+  renderWorkspaceFolderList();
+  dom.dialogWorkspaceFolders.showModal();
+}
+
+function renderWorkspaceFolderList() {
+  const list = dom.workspaceFolderList;
+  list.replaceChildren();
+  const folders = state.folders.filter((folder) => !isFavoritesFolder(folder));
+  if (!folders.length) {
+    list.append(h('span', { class: 'folder-empty', text: t('workspace_no_folders') }));
+    return;
+  }
+  for (const folder of folders) {
+    const checked = state.wsFolderDraft.has(folder.id);
+    list.append(
+      h('label', { class: 'multi-row' }, [
+        h('input', {
+          type: 'checkbox',
+          class: 'row-select',
+          'data-ws-folder': folder.id,
+          checked: checked ? true : null,
+          'aria-label': `Folder ${pathLabel(state.folders, folder.id, ' / ')}`,
+        }),
+        buildFolderIcon(folder, 15),
+        h('span', { class: 'multi-text' }, [
+          h('span', { class: 'multi-title', text: folder.name }),
+          h('span', { class: 'multi-url', text: pathLabel(state.folders, folder.id, ' / ') }),
+        ]),
+      ]),
+    );
+  }
+}
+
+async function saveWorkspaceFolderMembership() {
+  const active = activeWorkspace();
+  if (!active) return;
+  const current = Array.isArray(active.folderIds) ? active.folderIds : [];
+  const next = [...state.wsFolderDraft];
+  const addFolderIds = next.filter((id) => !current.includes(id));
+  const removeFolderIds = current.filter((id) => !next.includes(id));
+  try {
+    if (addFolderIds.length || removeFolderIds.length) {
+      const previous = [...current];
+      await vault.setWorkspaceMembership(active.id, { addFolderIds, removeFolderIds });
+      pushUndo('workspace folders', async () => {
+        try {
+          const now = active.folderIds || [];
+          await vault.setWorkspaceMembership(active.id, {
+            addFolderIds: previous.filter((id) => !now.includes(id)),
+            removeFolderIds: now.filter((id) => !previous.includes(id)),
+          });
+          await load({ resetLimit: false });
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, message: errText(error) };
+        }
+      });
+    }
+    dom.dialogWorkspaceFolders.close();
+    await load({ resetLimit: false });
+    showToast(t('workspace_folders_saved'));
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+// ------------------------------------------- tab membership via bulk bar
+
+function showWorkspacePicker() {
+  const bar = dom.bulkActions;
+  const existing = bar.querySelector('.bulk-ws-picker');
+  if (existing) existing.remove();
+  if (!state.workspaces.length) {
+    showToast(t('workspace_none'), { tone: 'error' });
+    return;
+  }
+  const select = h(
+    'select',
+    { class: 'move-select bulk-ws-picker', 'aria-label': t('Workspace for selected tabs') },
+    [h('option', { value: '', text: t('bulk_workspace') })],
+  );
+  for (const ws of state.workspaces) select.append(h('option', { value: ws.id, text: ws.name }));
+  if (state.workspaceId) {
+    select.append(h('option', { value: '__remove__', text: t('workspace_picker_remove') }));
+  }
+  select.addEventListener('change', async () => {
+    const value = select.value;
+    select.remove();
+    if (!value) return;
+    await applyBulkWorkspace(value);
+  });
+  bar.append(select);
+  select.focus();
+}
+
+async function applyBulkWorkspace(workspaceId) {
+  const ids = [...state.selection.ids];
+  if (!ids.length) return;
+  const removing = workspaceId === '__remove__';
+  const target = removing ? activeWorkspace() : state.workspaces.find((ws) => ws.id === workspaceId);
+  if (!target) return;
+
+  try {
+    if (removing) {
+      const previous = [...(target.tabIds || [])];
+      await vault.setWorkspaceMembership(target.id, { removeTabIds: ids });
+      pushUndo('workspace membership', async () => {
+        try {
+          const now = (await vault.listWorkspaces()).find((ws) => ws.id === target.id);
+          const currentIds = now?.tabIds || [];
+          await vault.setWorkspaceMembership(target.id, {
+            addTabIds: previous.filter((id) => !currentIds.includes(id)),
+            removeTabIds: currentIds.filter((id) => previous.includes(id) === false && ids.includes(id)),
+          });
+          await load({ resetLimit: false });
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, message: errText(error) };
+        }
+      });
+      await load({ resetLimit: false });
+      showToast(t('workspace_removed', { n: ids.length, name: target.name }));
+    } else {
+      const previous = [...(target.tabIds || [])];
+      await vault.setWorkspaceMembership(target.id, { addTabIds: ids });
+      pushUndo('workspace membership', async () => {
+        try {
+          const now = (await vault.listWorkspaces()).find((ws) => ws.id === target.id);
+          const currentIds = now?.tabIds || [];
+          await vault.setWorkspaceMembership(target.id, {
+            addTabIds: previous.filter((id) => !currentIds.includes(id)),
+            removeTabIds: ids.filter((id) => !previous.includes(id) && currentIds.includes(id)),
+          });
+          await load({ resetLimit: false });
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, message: errText(error) };
+        }
+      });
+      await load({ resetLimit: false });
+      showToast(t('workspace_added', { n: ids.length, name: target.name }));
+    }
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+// ------------------------------------------- browsing sessions (020/021)
+
+async function refreshSessions() {
+  state.sessions = (await vault.listSessions().catch(() => [])) || [];
+}
+
+function sessionById(id) {
+  return state.sessions.find((session) => session.id === id) || null;
+}
+
+function fillWorkspaceOptions(select, activeId) {
+  select.replaceChildren();
+  select.append(h('option', { value: '', text: t('workspace_none_option') }));
+  for (const ws of state.workspaces) {
+    select.append(h('option', { value: ws.id, text: ws.name, selected: ws.id === activeId ? true : null }));
+  }
+}
+
+/** Requests the optional tabs permission (must start in a user gesture). */
+async function ensureTabsPermission() {
+  try {
+    if (await chrome.permissions.contains({ permissions: ['tabs'] })) return true;
+    return await chrome.permissions.request({ permissions: ['tabs'] });
+  } catch {
+    return false;
+  }
+}
+
+// -------------------------------------------------------------- capture
+
+async function captureCurrentWindowSession() {
+  const granted = await ensureTabsPermission();
+  if (!granted) {
+    showToast(t('session_no_permission'), { tone: 'error' });
+    return;
+  }
+  try {
+    const currentWindow = await chrome.windows.getCurrent();
+    const tabs = await chrome.tabs.query({ windowId: currentWindow.id });
+    const { savable, incognitoCount } = classifyOpenTabs(tabs);
+    const ordered = [...savable].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    if (!ordered.length) {
+      showToast(t('session_capture_empty'), { tone: 'error' });
+      return;
+    }
+    const entries = ordered.map((tab) => ({
+      url: tab.url,
+      title: String(tab.title || tab.url).slice(0, 300),
+      pinned: tab.pinned === true,
+      active: tab.active === true,
+      windowIndex: 0,
+    }));
+    openSessionSaveDialog(entries, {
+      closeable: true,
+      closeIds: ordered.map((tab) => tab.id),
+      note: incognitoCount ? t('session_capture_hidden', { n: incognitoCount }) : '',
+    });
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+function openSessionSaveDialog(entries, options = {}) {
+  hideError(dom.sessionError);
+  state.sessionDraftEntries = entries.map((entry) => ({ ...entry }));
+  state.sessionCloseIds = options.closeIds || [];
+  state.sessionCloseable = options.closeable === true;
+
+  dom.sessionName.value = '';
+  dom.sessionDescription.value = '';
+  fillWorkspaceOptions(dom.sessionWorkspace, '');
+  dom.sessionEntriesCount.textContent = options.note
+    ? `${t('session_entries_n', { n: entries.length })} · ${options.note}`
+    : t('session_entries_n', { n: entries.length });
+  dom.sessionCloseWrap.hidden = !state.sessionCloseable;
+  dom.sessionCloseTabs.checked = false;
+  dom.sessionSaveSubmit.disabled = false;
+  dom.dialogSessionSave.showModal();
+  setTimeout(() => dom.sessionName.focus(), 0);
+}
+
+async function onSessionSaveSubmit(event) {
+  event.preventDefault();
+  hideError(dom.sessionError);
+  const name = dom.sessionName.value.trim();
+  if (!name) {
+    showError(dom.sessionError, t('session_name_required'));
+    return;
+  }
+  dom.sessionSaveSubmit.disabled = true;
+  try {
+    const session = await vault.createSession({
+      name,
+      description: dom.sessionDescription.value.trim(),
+      workspaceId: dom.sessionWorkspace.value || null,
+      entries: state.sessionDraftEntries,
+    });
+    try {
+      await vault.recordActivity('sessionsSaved', 1);
+    } catch {
+      /* counters are best-effort */
+    }
+    dom.dialogSessionSave.close();
+    await refreshSessions();
+    if (state.view === 'sessions') renderAll();
+    else renderCounts();
+    showToast(t('session_created', { name: session.name }));
+
+    const closeChecked = dom.sessionCloseTabs.checked && state.sessionCloseable;
+    if (closeChecked && state.sessionCloseIds.length) {
+      const confirmed = await confirmDialog({
+        title: t('session_close_confirm_title'),
+        message: t('session_close_confirm', { n: state.sessionCloseIds.length }),
+        confirmLabel: t('session_close_confirm_btn', { n: state.sessionCloseIds.length }),
+      });
+      if (confirmed) {
+        let closed = 0;
+        let failed = 0;
+        for (const id of state.sessionCloseIds) {
+          try {
+            await chrome.tabs.remove(id);
+            closed += 1;
+          } catch {
+            failed += 1;
+          }
+        }
+        showToast(t('session_close_result', { closed, failed }));
+      }
+    }
+    state.sessionCloseIds = [];
+  } catch (error) {
+    showError(dom.sessionError, errText(error));
+    dom.sessionSaveSubmit.disabled = false;
+  }
+}
+
+// ------------------------------------------------------------------ view
+
+function renderSessionsView() {
+  if (!state.sessions.length) {
+    dom.content.replaceChildren(
+      emptyState({
+        mark: '[ SESSIONS ]',
+        title: t('session_empty_title'),
+        text: t('session_empty_text'),
+        actions: [
+          actionButton(t('session_capture'), () => void captureCurrentWindowSession(), 'btn-primary'),
+        ],
+      }),
+    );
+    return;
+  }
+  const list = h('div', { class: 'session-list' });
+  for (const session of state.sessions) {
+    const workspace = state.workspaces.find((ws) => ws.id === session.workspaceId);
+    list.append(
+      h('article', { class: 'session-card' }, [
+        h('div', { class: 'session-head' }, [
+          h('span', { class: 'session-name', text: session.name }),
+          workspace
+            ? h('span', { class: 'multi-badge', text: workspace.name })
+            : null,
+          h('span', {
+            class: 'session-meta',
+            text: `${localeNumber(session.entries.length)} ${t('session_tabs_word')} · ${localeDate(session.updatedAt)}`,
+          }),
+        ]),
+        session.description
+          ? h('p', { class: 'session-description', text: session.description })
+          : null,
+        h('div', { class: 'session-actions' }, [
+          h('button', {
+            class: 'btn btn-primary btn-small',
+            type: 'button',
+            'data-action': 'session-restore',
+            'data-id': session.id,
+            text: t('session_restore'),
+          }),
+          h('button', {
+            class: 'btn btn-ghost btn-small',
+            type: 'button',
+            'data-action': 'session-edit',
+            'data-id': session.id,
+            text: t('edit'),
+          }),
+          h('button', {
+            class: 'btn btn-ghost btn-small',
+            type: 'button',
+            'data-action': 'session-duplicate',
+            'data-id': session.id,
+            text: t('session_duplicate'),
+          }),
+          h('button', {
+            class: 'btn btn-danger btn-small',
+            type: 'button',
+            'data-action': 'session-delete',
+            'data-id': session.id,
+            text: t('delete'),
+          }),
+        ]),
+      ]),
+    );
+  }
+  dom.content.replaceChildren(list);
+}
+
+// ------------------------------------------------------------------ edit
+
+function openSessionEditDialog(session) {
+  hideError(dom.sessionEditError);
+  state.sessionEditId = session.id;
+  state.sessionDraftEntries = session.entries.map((entry) => ({ ...entry }));
+  dom.sessionEditName.value = session.name;
+  dom.sessionEditDescription.value = session.description || '';
+  fillWorkspaceOptions(dom.sessionEditWorkspace, session.workspaceId || '');
+  renderSessionEditEntries();
+  dom.dialogSessionEdit.showModal();
+  setTimeout(() => dom.sessionEditName.focus(), 0);
+}
+
+function renderSessionEditEntries() {
+  const container = dom.sessionEditEntries;
+  container.replaceChildren();
+  if (!state.sessionDraftEntries.length) {
+    container.append(h('span', { class: 'folder-empty', text: t('session_no_entries') }));
+    return;
+  }
+  state.sessionDraftEntries.forEach((entry, index) => {
+    container.append(
+      h('div', { class: 'multi-row session-entry-row' }, [
+        h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: monogramFor(entry.title) }),
+        h('span', { class: 'multi-text' }, [
+          h('span', { class: 'multi-title', text: entry.title, title: entry.title }),
+          h('span', { class: 'multi-url', text: shortHost(entry.url) }),
+        ]),
+        h('button', {
+          class: 'tag-mini',
+          type: 'button',
+          'data-session-action': 'up',
+          'data-index': String(index),
+          disabled: index === 0 ? true : null,
+          'aria-label': t('session_move_up'),
+          text: t('\u2191'),
+        }),
+        h('button', {
+          class: 'tag-mini',
+          type: 'button',
+          'data-session-action': 'down',
+          'data-index': String(index),
+          disabled: index === state.sessionDraftEntries.length - 1 ? true : null,
+          'aria-label': t('session_move_down'),
+          text: t('\u2193'),
+        }),
+        h('button', {
+          class: 'tag-mini',
+          type: 'button',
+          'data-session-action': 'remove',
+          'data-index': String(index),
+          'aria-label': t('session_remove_entry'),
+          text: t('\u00d7'),
+        }),
+      ]),
+    );
+  });
+}
+
+function handleSessionEntryAction(action, index) {
+  const draft = state.sessionDraftEntries;
+  if (!Number.isInteger(index) || index < 0 || index >= draft.length) return;
+  if (action === 'up' && index > 0) {
+    [draft[index - 1], draft[index]] = [draft[index], draft[index - 1]];
+  } else if (action === 'down' && index < draft.length - 1) {
+    [draft[index + 1], draft[index]] = [draft[index], draft[index + 1]];
+  } else if (action === 'remove') {
+    draft.splice(index, 1);
+  }
+  renderSessionEditEntries();
+}
+
+async function persistSessionEdit() {
+  const session = sessionById(state.sessionEditId);
+  if (!session) return;
+  hideError(dom.sessionEditError);
+  const name = dom.sessionEditName.value.trim();
+  if (!name) {
+    showError(dom.sessionEditError, t('session_name_required'));
+    return;
+  }
+  const previous = {
+    name: session.name,
+    description: session.description || '',
+    workspaceId: session.workspaceId || null,
+    entries: session.entries.map((entry) => ({ ...entry })),
+  };
+  try {
+    await vault.updateSession(session.id, {
+      name,
+      description: dom.sessionEditDescription.value.trim(),
+      workspaceId: dom.sessionEditWorkspace.value || null,
+      entries: state.sessionDraftEntries,
+    });
+    pushUndo('session edit', async () => {
+      try {
+        await vault.updateSession(session.id, previous);
+        await refreshSessions();
+        if (state.view === 'sessions') renderAll();
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, message: errText(error) };
+      }
+    });
+    dom.dialogSessionEdit.close();
+    await refreshSessions();
+    if (state.view === 'sessions') renderAll();
+    showToast(t('session_updated'));
+  } catch (error) {
+    showError(dom.sessionEditError, errText(error));
+  }
+}
+
+async function duplicateSession(id) {
+  try {
+    const copy = await vault.duplicateSession(id);
+    await refreshSessions();
+    if (state.view === 'sessions') renderAll();
+    showToast(t('session_duplicated', { name: copy.name }));
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+async function deleteSession(id) {
+  const session = sessionById(id);
+  if (!session) return;
+  const confirmed = await confirmDialog({
+    title: t('session_delete_title'),
+    message: t('session_delete_confirm', { name: session.name }),
+    confirmLabel: t('delete'),
+  });
+  if (!confirmed) return;
+  try {
+    const { session: deleted } = await vault.deleteSession(id);
+    const undo = pushUndo('session deletion', async () => {
+      try {
+        await vault.restoreSession(deleted);
+        await refreshSessions();
+        if (state.view === 'sessions') renderAll();
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, message: errText(error) };
+      }
+    });
+    await refreshSessions();
+    if (state.view === 'sessions') renderAll();
+    else renderCounts();
+    toastUndo(t('session_deleted', { name: deleted.name }), undo);
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+// --------------------------------------------------------------- restore
+
+async function openSessionRestoreDialog(session) {
+  hideError(dom.sessionRestoreError);
+  dom.sessionRestoreResults.hidden = true;
+  dom.sessionRestoreResults.replaceChildren();
+  state.sessionRestoreId = session.id;
+  state.sessionRestoreChecked = new Set(session.entries.map((_, index) => index));
+  dom.sessionRestoreCount.textContent = t('session_restore_count', {
+    n: session.entries.length,
+    name: session.name,
+  });
+  dom.sessionRestoreDest.value = 'current';
+  dom.sessionRestoreDups.value = 'skip';
+  renderSessionRestoreEntries(session);
+  dom.sessionRestoreSubmit.disabled = false;
+  dom.dialogSessionRestore.showModal();
+}
+
+function renderSessionRestoreEntries(session) {
+  const container = dom.sessionRestoreEntries;
+  container.replaceChildren();
+  session.entries.forEach((entry, index) => {
+    const checked = state.sessionRestoreChecked.has(index);
+    container.append(
+      h('label', { class: 'multi-row' }, [
+        h('input', {
+          type: 'checkbox',
+          class: 'row-select',
+          'data-restore-index': String(index),
+          checked: checked ? true : null,
+          'aria-label': `Restore ${entry.title}`,
+        }),
+        h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: monogramFor(entry.title) }),
+        h('span', { class: 'multi-text' }, [
+          h('span', { class: 'multi-title', text: entry.title, title: entry.title }),
+          h('span', { class: 'multi-url', text: shortHost(entry.url) }),
+        ]),
+        entry.pinned ? h('span', { class: 'multi-badge', text: t('session_pinned') }) : null,
+      ]),
+    );
+  });
+}
+
+async function runSessionRestore() {
+  const session = sessionById(state.sessionRestoreId);
+  if (!session) return;
+  hideError(dom.sessionRestoreError);
+  const selected = session.entries.filter((_, index) => state.sessionRestoreChecked.has(index));
+  if (!selected.length) {
+    showError(dom.sessionRestoreError, t('session_restore_none'));
+    return;
+  }
+
+  const destination = dom.sessionRestoreDest.value;
+  const dupMode = dom.sessionRestoreDups.value;
+
+  // Skip/focus need to read open tab URLs; 'copy' never does.
+  let openUrls = [];
+  if (dupMode !== 'copy') {
+    const granted = await ensureTabsPermission();
+    if (!granted) {
+      showError(dom.sessionRestoreError, t('session_no_permission'));
+      return;
+    }
+    try {
+      openUrls = (await chrome.tabs.query({})).map((tab) => tab.url);
+    } catch {
+      openUrls = [];
+    }
+  }
+
+  const plan = planSessionRestore(selected, openUrls, dupMode);
+  if (!plan.toCreate.length && !plan.toFocus.length) {
+    renderRestoreResults({
+      created: 0,
+      focused: 0,
+      skipped: plan.toSkip.length,
+      failed: 0,
+    });
+    return;
+  }
+
+  if (selected.length > 10) {
+    const confirmed = await confirmDialog({
+      title: t('session_restore_confirm_title'),
+      message: t('session_restore_confirm', { n: selected.length }),
+      confirmLabel: t('session_restore_btn'),
+      danger: false,
+    });
+    if (!confirmed) return;
+  }
+
+  dom.sessionRestoreSubmit.disabled = true;
+  const results = { created: 0, focused: 0, skipped: plan.toSkip.length, failed: 0 };
+  try {
+    let windowId;
+    if (destination === 'new' && plan.toCreate.length) {
+      const win = await chrome.windows.create({ focused: true });
+      windowId = win?.id;
+    }
+
+    // Batched creation so a large session cannot overwhelm the browser.
+    const createdTabs = [];
+    const CHUNK = 8;
+    for (let i = 0; i < plan.toCreate.length; i += CHUNK) {
+      const chunk = plan.toCreate.slice(i, i + CHUNK);
+      await Promise.all(
+        chunk.map(async (entry) => {
+          try {
+            const tab = await chrome.tabs.create({
+              url: entry.url,
+              active: false,
+              pinned: entry.pinned === true,
+              ...(windowId ? { windowId } : {}),
+            });
+            createdTabs.push({ entry, tab });
+            results.created += 1;
+          } catch {
+            results.failed += 1; // invalid URL or browser refusal — never fatal
+          }
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+
+    // Restore the intended active tab where possible.
+    const activeCreated = createdTabs.find((item) => item.entry.active);
+    if (activeCreated?.tab?.id) {
+      try {
+        await chrome.tabs.update(activeCreated.tab.id, { active: true });
+      } catch {
+        /* the first tab stays active otherwise */
+      }
+    } else if (createdTabs.length) {
+      try {
+        await chrome.tabs.update(createdTabs[0].tab.id, { active: true });
+      } catch {
+        /* non-critical */
+      }
+    }
+
+    // Focus already-open matches (never closes anything).
+    if (plan.toFocus.length) {
+      const openTabs = await chrome.tabs.query({});
+      for (const focusEntry of plan.toFocus) {
+        const match = openTabs.find((tab) => normalizePageUrl(tab.url) === focusEntry.url);
+        if (!match) {
+          results.failed += 1;
+          continue;
+        }
+        try {
+          await chrome.tabs.update(match.id, { active: true });
+          if (typeof match.windowId === 'number') {
+            await chrome.windows.update(match.windowId, { focused: true }).catch(() => {});
+          }
+          results.focused += 1;
+        } catch {
+          results.failed += 1;
+        }
+      }
+    }
+
+    try {
+      await vault.recordActivity('sessionsRestored', 1);
+    } catch {
+      /* counters are best-effort */
+    }
+  } finally {
+    dom.sessionRestoreSubmit.disabled = false;
+    renderRestoreResults(results);
+  }
+}
+
+function renderRestoreResults(results) {
+  dom.sessionRestoreResults.hidden = false;
+  dom.sessionRestoreResults.replaceChildren(
+    ...[
+      t('session_result_created', { n: results.created }),
+      t('session_result_focused', { n: results.focused }),
+      t('session_result_skipped', { n: results.skipped }),
+      t('session_result_failed', { n: results.failed }),
+    ].map((line) => h('div', { class: 'multi-result-line', text: line })),
+  );
+}
+
+// ---------------------------------------------- bookmark import (022)
+
+function openBookmarkImportDialog() {
+  hideError(dom.bmError);
+  dom.bmPreview.hidden = true;
+  dom.bmResults.hidden = true;
+  dom.bmResults.replaceChildren();
+  dom.bmImportSubmit.disabled = true;
+  dom.bmFile.value = '';
+  state.bmTree = null;
+  state.bmUnchecked = new Set();
+  dom.dialogBookmarks.showModal();
+}
+
+async function onBookmarkFileChosen(event) {
+  hideError(dom.bmError);
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = parseBookmarksHtml(text);
+    if (!parsed.ok) {
+      showError(dom.bmError, parsed.error || t('bm_parse_error'));
+      return;
+    }
+    resetBookmarkPreview(parsed.roots, parsed.counts, parsed.invalid.length, t('bm_source_file'));
+  } catch {
+    showError(dom.bmError, t('bm_parse_error'));
+  }
+}
+
+async function importFromBrowserBookmarks() {
+  hideError(dom.bmError);
+  let granted = false;
+  try {
+    granted = await chrome.permissions.request({ permissions: ['bookmarks'] });
+  } catch {
+    granted = false;
+  }
+  if (!granted) {
+    showError(dom.bmError, t('bm_permission_denied'));
+    return;
+  }
+  try {
+    const tree = await chrome.bookmarks.getTree();
+    const roots = convertBookmarkNodes(tree?.[0]?.children || tree || []);
+    if (!roots.length) {
+      showError(dom.bmError, t('bm_empty_browser'));
+      return;
+    }
+    resetBookmarkPreview(roots, countBookmarkTree(roots), 0, t('bm_source_browser'));
+  } catch (error) {
+    showError(dom.bmError, errText(error) || t('bm_permission_denied'));
+  }
+}
+
+/** Converts chrome.bookmarks nodes to the same shape as the HTML parser. */
+function convertBookmarkNodes(nodes) {
+  const out = [];
+  for (const node of Array.isArray(nodes) ? nodes : []) {
+    if (!node || typeof node !== 'object') continue;
+    if (typeof node.url === 'string' && node.url) {
+      out.push({ type: 'bookmark', name: String(node.title || node.url).slice(0, 300), url: node.url });
+    } else if (Array.isArray(node.children) && node.children.length) {
+      const children = convertBookmarkNodes(node.children);
+      if (node.title) out.push({ type: 'folder', name: String(node.title).slice(0, 80), children });
+      else out.push(...children); // untitled root wrapper
+    }
+  }
+  return out;
+}
+
+function countBookmarkTree(nodes) {
+  let bookmarks = 0;
+  let folders = 0;
+  const walk = (list) => {
+    for (const node of list) {
+      if (node.type === 'folder') {
+        folders += 1;
+        walk(node.children || []);
+      } else bookmarks += 1;
+    }
+  };
+  walk(nodes);
+  return { bookmarks, folders };
+}
+
+function resetBookmarkPreview(tree, counts, invalidCount, sourceLabel) {
+  state.bmSource = sourceLabel;
+  state.bmTree = tree;
+  state.bmUnchecked = new Set();
+  state.bmCounts = counts;
+  state.bmInvalid = invalidCount;
+  dom.bmPreview.hidden = false;
+  dom.bmImportSubmit.disabled = false;
+  populateBookmarkDestination();
+  renderBookmarkTree();
+  void updateBookmarkCounts();
+}
+
+function populateBookmarkDestination() {
+  const select = dom.bmDestination;
+  const previous = select.value;
+  select.replaceChildren();
+  select.append(h('option', { value: 'preserve', text: t('bm_dest_preserve') }));
+  select.append(h('option', { value: 'domain', text: t('bm_dest_domain') }));
+  for (const folder of state.folders) {
+    if (isFavoritesFolder(folder)) continue;
+    select.append(
+      h('option', { value: folder.id, text: pathLabel(state.folders, folder.id, ' / ') }),
+    );
+  }
+  select.append(h('option', { value: '__new__', text: t('bm_dest_new') }));
+  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+}
+
+function renderBookmarkTree() {
+  const container = dom.bmTree;
+  container.replaceChildren();
+  if (!state.bmTree?.length) return;
+
+  const walk = (nodes, prefix, depth) => {
+    nodes.forEach((node, index) => {
+      const path = prefix ? `${prefix}.${index}` : String(index);
+      const checked = !state.bmUnchecked.has(path);
+      if (node.type === 'folder') {
+        const row = h('label', { class: 'multi-row bm-folder-row' }, [
+          h('input', {
+            type: 'checkbox',
+            class: 'row-select',
+            'data-bm-path': path,
+            checked: checked ? true : null,
+            'aria-label': `Folder ${node.name}`,
+          }),
+          h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: t('\u{1F4C1}') }),
+          h('span', { class: 'multi-text' }, [
+            h('span', { class: 'multi-title', text: node.name }),
+            h('span', { class: 'multi-url', text: t('bm_folder_label', { n: countBookmarkTree([node]).bookmarks }) }),
+          ]),
+        ]);
+        row.dataset.depth = String(depth);
+        container.append(row);
+        walk(node.children || [], path, depth + 1);
+      } else {
+        const row = h('label', { class: 'multi-row' }, [
+          h('input', {
+            type: 'checkbox',
+            class: 'row-select',
+            'data-bm-path': path,
+            checked: checked ? true : null,
+            'aria-label': `Bookmark ${node.name}`,
+          }),
+          h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: monogramFor(node.name) }),
+          h('span', { class: 'multi-text' }, [
+            h('span', { class: 'multi-title', text: node.name, title: node.name }),
+            h('span', { class: 'multi-url', text: shortHost(node.url) }),
+          ]),
+        ]);
+        row.dataset.depth = String(depth);
+        container.append(row);
+      }
+    });
+  };
+  walk(state.bmTree, '', 1);
+  updateBookmarkSelectedCount();
+}
+
+function selectedBookmarks() {
+  const out = [];
+  const walk = (nodes, prefix, allowed) => {
+    (nodes || []).forEach((node, index) => {
+      const path = prefix ? `${prefix}.${index}` : String(index);
+      const selected = allowed && !state.bmUnchecked.has(path);
+      if (node.type === 'bookmark') {
+        if (selected) out.push(node);
+      } else {
+        walk(node.children || [], path, selected);
+      }
+    });
+  };
+  walk(state.bmTree, '', true);
+  return out;
+}
+
+function updateBookmarkSelectedCount() {
+  const count = selectedBookmarks().length;
+  dom.bmSelected.textContent = t('bm_selected', { n: count });
+  dom.bmImportSubmit.disabled = count === 0 || state.bmImportBusy === true;
+}
+
+async function updateBookmarkCounts() {
+  const selected = selectedBookmarks();
+  let duplicates = 0;
+  for (const bookmark of selected) {
+    try {
+      const existing = await vault.findByUrl(bookmark.url);
+      if (existing && !existing.deletedAt) duplicates += 1;
+    } catch {
+      /* treat as new */
+    }
+  }
+  dom.bmCounts.textContent = t('bm_counts', {
+    source: state.bmSource || '',
+    bookmarks: localeNumber(state.bmCounts?.bookmarks ?? 0),
+    folders: localeNumber(state.bmCounts?.folders ?? 0),
+    invalid: localeNumber(state.bmInvalid ?? 0),
+  });
+  dom.bmDupsNote.textContent = t('bm_dups_note', { n: localeNumber(duplicates) });
+}
+
+async function runBookmarkImport() {
+  if (state.bmImportBusy) return;
+  hideError(dom.bmError);
+  const selected = selectedBookmarks();
+  if (!selected.length) {
+    showError(dom.bmError, t('bm_none_selected'));
+    return;
+  }
+
+  const destination = dom.bmDestination.value;
+  const preserveHierarchy = destination === 'preserve' || destination === '__new__';
+  let rootFolderId = null;
+  const createdFolderIds = [];
+  const createdTabIds = [];
+
+  if (destination === '__new__') {
+    const name = dom.bmNewFolder.value.trim();
+    if (!name) {
+      showError(dom.bmError, t('bm_new_folder_required'));
+      dom.bmNewFolder.focus();
+      return;
+    }
+    try {
+      const folder = await vault.createFolder(name);
+      rootFolderId = folder.id;
+      createdFolderIds.push(folder.id);
+    } catch (error) {
+      showError(dom.bmError, errText(error));
+      return;
+    }
+  } else if (destination !== 'domain' && destination !== 'preserve') {
+    rootFolderId = destination;
+  }
+
+  state.bmImportBusy = true;
+  updateBookmarkSelectedCount();
+  dom.bmImportSubmit.textContent = t('bm_running');
+
+  const results = { imported: 0, duplicates: 0, failed: 0, folders: 0, flattened: 0 };
+  const folderCache = new Map();
+
+  const ensureFolder = async (name, parentId) => {
+    const key = `${parentId || ''}|${name.toLowerCase()}`;
+    if (folderCache.has(key)) return folderCache.get(key);
+    // Reuse an existing same-name child (merge) instead of colliding.
+    const existing = childrenOf(state.folders, parentId).find(
+      (folder) => !isFavoritesFolder(folder) && folder.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (existing) {
+      folderCache.set(key, existing.id);
+      return existing.id;
+    }
+    try {
+      const folder = await vault.createFolder(name, { parentId: parentId || null });
+      folderCache.set(key, folder.id);
+      createdFolderIds.push(folder.id);
+      results.folders += 1;
+      // Make reuse checks see it within this run.
+      state.folders.push({ ...folder, count: 0, lastSavedAt: null });
+      return folder.id;
+    } catch {
+      return parentId; // creation failed: keep the bookmarks, flatten the folder
+    }
+  };
+
+  const saveBookmark = async (node, folderTarget) => {
+    try {
+      const res = await vault.saveTab(
+        folderTarget
+          ? { url: node.url, title: node.name, folderId: folderTarget }
+          : { url: node.url, title: node.name },
+      );
+      if (res.duplicate) results.duplicates += 1;
+      else {
+        results.imported += 1;
+        createdTabIds.push(res.entry.id);
+      }
+    } catch {
+      results.failed += 1;
+    }
+  };
+
+  const walkImport = async (nodes, parentId, depth, prefix, allowed) => {
+    const list = nodes || [];
+    for (let index = 0; index < list.length; index += 1) {
+      const node = list[index];
+      const path = prefix ? `${prefix}.${index}` : String(index);
+      if (!allowed || state.bmUnchecked.has(path)) continue; // unchecked subtrees are skipped
+      if (node.type === 'folder') {
+        let nextParent = parentId;
+        if (preserveHierarchy) {
+          if (depth <= MAX_FOLDER_DEPTH) {
+            nextParent = await ensureFolder(node.name, parentId);
+          } else {
+            results.flattened += 1; // non-destructive depth fallback
+          }
+        }
+        await walkImport(node.children || [], nextParent, depth + 1, path, true);
+      } else {
+        await saveBookmark(node, parentId);
+      }
+    }
+  };
+
+  try {
+    await walkImport(state.bmTree, rootFolderId, 1, '', true);
+    if (results.imported > 0) {
+      try {
+        await vault.recordActivity('bookmarksImported', results.imported);
+      } catch {
+        /* counters are best-effort */
+      }
+    }
+    if (createdTabIds.length || createdFolderIds.length) {
+      const undo = pushUndo('bookmark import', async () => {
+        try {
+          const removed = await vault.removeImportedRecords({
+            tabIds: createdTabIds,
+            folderIds: createdFolderIds,
+          });
+          await load({ resetLimit: true });
+          return { ok: true, removed };
+        } catch (error) {
+          return { ok: false, message: errText(error) };
+        }
+      });
+      toastUndo(t('bm_done', { n: results.imported }), undo);
+    } else {
+      showToast(t('bm_done', { n: results.imported }));
+    }
+    renderBookmarkResults(results);
+    await load({ resetLimit: true });
+    await refreshWorkspaces();
+    // Refresh duplicate counts against the new state.
+    await updateBookmarkCounts();
+  } finally {
+    state.bmImportBusy = false;
+    dom.bmImportSubmit.textContent = t('bm_import');
+    updateBookmarkSelectedCount();
+  }
+}
+
+function renderBookmarkResults(results) {
+  dom.bmResults.hidden = false;
+  dom.bmResults.replaceChildren(
+    ...[
+      t('bm_result_imported', { n: results.imported }),
+      t('bm_result_dupes', { n: results.duplicates }),
+      t('bm_result_failed', { n: results.failed }),
+      t('bm_result_folders', { n: results.folders }),
+      results.flattened ? t('bm_result_flattened', { n: results.flattened }) : null,
+    ]
+      .filter(Boolean)
+      .map((line) => h('div', { class: 'multi-result-line', text: line })),
+  );
+}
+
+// ---------------------------------------------- command palette (023/024)
+
+function paletteItems(query) {
+  const statics = COMMANDS.map((cmd) => ({
+    kind: 'command',
+    id: cmd.id,
+    title: t(cmd.titleKey),
+    aliases: cmd.aliases,
+  }));
+  if (!query) return statics.slice(0, 16);
+
+  const entities = [
+    ...statics,
+    ...workspaceCommands(state.workspaces, state.workspaceId).map((ws) => ({ ...ws, kind: 'workspace' })),
+    ...state.sessions.map((session) => ({
+      kind: 'session',
+      id: session.id,
+      title: session.name,
+      aliases: [t('nav_sessions')],
+    })),
+    ...state.folders
+      .filter((folder) => !isFavoritesFolder(folder))
+      .map((folder) => ({
+        kind: 'folder',
+        id: folder.id,
+        title: pathLabel(state.folders, folder.id, ' / '),
+        aliases: [folder.name, t('nav_folders')],
+      })),
+    ...state.tags.map((tag) => ({ kind: 'tag', id: tag.id, title: tag.name, aliases: ['tag'] })),
+    ...BUILT_IN_SMART_FOLDERS.map((def) => ({ kind: 'smart', id: def.id, title: def.name })),
+    ...state.smartDefs.map((def) => ({ kind: 'smart', id: def.id, title: def.name })),
+    ...(state.data?.items || []).slice(0, 60).map((entry) => ({
+      kind: 'tab',
+      id: entry.id,
+      title: entry.title,
+      aliases: [entry.hostname, entry.folderName, t('nav_all')],
+    })),
+  ];
+  return matchCommands(query, entities, 16);
+}
+
+function openPalette() {
+  if (dom.dialogPalette.open) return;
+  state.paletteReturnFocus = document.activeElement;
+  state.paletteIndex = 0;
+  dom.paletteInput.value = '';
+  renderPalette('');
+  dom.dialogPalette.showModal();
+  setTimeout(() => dom.paletteInput.focus(), 0);
+}
+
+function renderPalette(query) {
+  const items = paletteItems(String(query || '').trim());
+  state.paletteItems = items;
+  if (state.paletteIndex >= items.length) state.paletteIndex = 0;
+  dom.paletteList.replaceChildren();
+
+  if (!items.length) {
+    dom.paletteList.append(h('span', { class: 'folder-empty', text: t('palette_no_results') }));
+    return;
+  }
+  items.forEach((item, index) => {
+    const row = h(
+      'button',
+      {
+        class: 'palette-row',
+        type: 'button',
+        role: 'option',
+        'aria-selected': index === state.paletteIndex ? 'true' : 'false',
+      },
+      [
+        h('span', { class: 'palette-kind', text: t(`kind_${item.kind}`) }),
+        h('span', { class: 'palette-title', text: item.title }),
+        item.active ? h('span', { class: 'palette-badge', text: t('palette_active') }) : null,
+      ],
+    );
+    row.dataset.index = String(index);
+    if (index === state.paletteIndex) row.classList.add('is-selected');
+    row.addEventListener('click', () => void runPaletteItem(index));
+    dom.paletteList.append(row);
+  });
+}
+
+function movePaletteSelection(delta) {
+  const items = state.paletteItems || [];
+  if (!items.length) return;
+  state.paletteIndex = Math.max(0, Math.min(items.length - 1, state.paletteIndex + delta));
+  const rows = dom.paletteList.querySelectorAll('.palette-row');
+  rows.forEach((row, index) => {
+    const selected = index === state.paletteIndex;
+    row.classList.toggle('is-selected', selected);
+    row.setAttribute('aria-selected', selected ? 'true' : 'false');
+    if (selected) row.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+async function runPaletteItem(index) {
+  const item = (state.paletteItems || [])[index];
+  if (!item) return;
+  const close = () => {
+    if (dom.dialogPalette.open) dom.dialogPalette.close();
+  };
+
+  switch (item.kind) {
+    case 'command':
+      close();
+      await runCommand(item.id);
+      return;
+    case 'workspace':
+      close();
+      activateWorkspace(item.id);
+      return;
+    case 'session': {
+      close();
+      const session = sessionById(item.id);
+      if (session) openSessionRestoreDialog(session);
+      return;
+    }
+    case 'folder':
+      close();
+      navigate('folder', item.id);
+      return;
+    case 'tag':
+      close();
+      toggleTagFilter(item.id);
+      return;
+    case 'smart':
+      close();
+      openSmart(item.id);
+      return;
+    case 'tab': {
+      close();
+      const entry = (state.data?.items || []).find((candidate) => candidate.id === item.id);
+      if (entry) void openSavedUrl(entry.url);
+      return;
+    }
+    default:
+      close();
+  }
+}
+
+/** Best-effort "current tab" outside the library (Tasks017/023). */
+async function resolveCurrentTabCandidate() {
+  const granted = await ensureTabsPermission();
+  if (!granted) return { error: 'perm' };
+  try {
+    const [lastFocused, allTabs, libraryWindow] = await Promise.all([
+      chrome.windows.getLastFocused({ populate: true }),
+      chrome.tabs.query({}),
+      chrome.windows.getCurrent(),
+    ]);
+    const isSavable = (tab) =>
+      tab && normalizePageUrl(tab.url || '') && !(tab.url || '').startsWith('chrome-extension://');
+    const lastActive = (lastFocused.tabs || []).find((tab) => tab.active && isSavable(tab));
+    if (lastFocused.id !== libraryWindow.id && lastActive) return { tab: lastActive };
+    const other = allTabs.find((tab) => tab.active && tab.windowId !== libraryWindow.id && isSavable(tab));
+    if (other) return { tab: other };
+    return { error: 'none' };
+  } catch {
+    return { error: 'none' };
+  }
+}
+
+async function runCommand(id) {
+  switch (id) {
+    case 'save-current':
+    case 'save-close-current': {
+      const candidate = await resolveCurrentTabCandidate();
+      if (candidate.error) {
+        showToast(t(candidate.error === 'perm' ? 'session_no_permission' : 'palette_no_candidate'), {
+          tone: 'error',
+        });
+        return;
+      }
+      try {
+        const res = await vault.saveTab({
+          url: candidate.tab.url,
+          title: String(candidate.tab.title || '').slice(0, 300),
+        });
+        refreshBadge();
+        await load({ resetLimit: false });
+        if (res.duplicate) showToast(t('palette_already'));
+        else showToast(t('palette_saved'));
+        if (id === 'save-close-current') {
+          try {
+            const current = await chrome.tabs.get(candidate.tab.id);
+            const nowUrl = normalizePageUrl(current.url || '');
+            const wasUrl = normalizePageUrl(candidate.tab.url || '');
+            if (nowUrl && wasUrl && nowUrl === wasUrl) {
+              await chrome.tabs.remove(candidate.tab.id);
+              showToast(t('palette_closed'));
+            } else {
+              showToast(t('palette_close_changed'), { tone: 'error' });
+            }
+          } catch {
+            showToast(t('palette_closed'));
+          }
+        }
+      } catch (error) {
+        showToast(errText(error), { tone: 'error' });
+      }
+      return;
+    }
+    case 'multi-save':
+      void startMultiSaveFlow(true);
+      return;
+    case 'import-bookmarks':
+      openBookmarkImportDialog();
+      return;
+    case 'add-tab':
+      openAddDialog();
+      return;
+    case 'new-folder':
+      openFolderCreate();
+      return;
+    case 'new-workspace':
+      void openWorkspaceDialog('create');
+      return;
+    case 'save-session':
+      void captureCurrentWindowSession();
+      return;
+    case 'open-sessions':
+      navigate('sessions');
+      return;
+    case 'goto-all':
+      navigate('all');
+      return;
+    case 'goto-folders':
+      navigate('folders');
+      return;
+    case 'goto-stats':
+      navigate('stats');
+      return;
+    case 'goto-workspaces':
+      navigate('all');
+      dom.workspaceSection?.scrollIntoView({ block: 'start' });
+      setTimeout(() => dom.workspaceSelect?.focus(), 150);
+      return;
+    case 'goto-trash':
+      navigate('trash');
+      return;
+    case 'focus-search':
+      dom.searchInput.focus();
+      dom.searchInput.select();
+      return;
+    case 'cycle-theme':
+      cycleTheme();
+      return;
+    case 'toggle-density':
+      dom.toggleDensity?.click();
+      return;
+    case 'toggle-view':
+      dom.toggleView?.click();
+      return;
+    case 'open-keyboard':
+      if (dom.keyboardSection) {
+        dom.keyboardSection.scrollIntoView({ block: 'start' });
+        setTimeout(() => dom.keyboardSection.querySelector('select, button')?.focus(), 150);
+      } else {
+        showToast(t('palette_later'), { tone: 'error' });
+      }
+      return;
+    case 'open-language':
+      dom.languageSelect?.scrollIntoView({ block: 'center' });
+      dom.languageSelect?.focus();
+      return;
+    case 'export-backup':
+      void exportBackup();
+      return;
+    case 'import-backup':
+      openImportDialog();
+      return;
+    case 'undo':
+      await runUndoAction();
+      return;
+    default:
+      return;
+  }
+}
+
+function cycleTheme() {
+  const list = ['dark', 'light', 'blush', 'obsidian', 'porcelain', 'lavender', 'midnight'];
+  const current = document.documentElement.dataset.theme || 'dark';
+  const next = list[(list.indexOf(current) + 1) % list.length] || 'dark';
+  void setTheme(next);
+  showToast(t('palette_theme', { name: next }));
+}
+
+/** Shared undo runner for the palette and the Ctrl+Shift+Z shortcut. */
+async function runUndoAction() {
+  if (!state.undo || state.undo.size === 0) {
+    showToast(t('palette_no_undo'), { tone: 'error' });
+    return;
+  }
+  const result = await state.undo.undoLast();
+  if (result.ok) {
+    refreshBadge();
+    await load({ resetLimit: false });
+    showToast(t('palette_undone'));
+  } else {
+    showToast(result.message || t('palette_no_undo'), { tone: 'error' });
+  }
+}
+
+// ------------------------------------------- internal shortcuts (Task 024)
+
+function isEditableTarget(target) {
+  if (!(target instanceof Element)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable === true;
+}
+
+async function runShortcutAction(action) {
+  switch (action) {
+    case 'palette':
+      openPalette();
+      break;
+    case 'search':
+      dom.searchInput.focus();
+      dom.searchInput.select();
+      break;
+    case 'newFolder':
+      openFolderCreate();
+      break;
+    case 'multiSave':
+      void startMultiSaveFlow(true);
+      break;
+    case 'saveSession':
+      void captureCurrentWindowSession();
+      break;
+    case 'undo':
+      await runUndoAction();
+      break;
+    case 'switchWorkspace':
+      cycleWorkspace();
+      break;
+    default:
+      break;
+  }
+}
+
+function cycleWorkspace() {
+  const ids = ['', ...state.workspaces.map((ws) => ws.id)];
+  const index = ids.indexOf(state.workspaceId || '');
+  const next = ids[(index + 1) % ids.length];
+  activateWorkspace(next);
+  const workspace = activeWorkspace();
+  showToast(workspace ? t('workspace_active_hint', { n: localeNumber(workspace.tabCount ?? 0) }) : t('workspace_all'));
+}
+
+function handleInternalShortcut(event) {
+  if (state.kbCapturing) {
+    // A capture session owns the keyboard until it resolves or cancels.
+    void handleShortcutCapture(event);
+    return;
+  }
+  if (event.defaultPrevented || !state.shortcuts) return;
+  if (!event.ctrlKey && !event.altKey) return;
+  if (isEditableTarget(event.target)) return; // never intercept typing
+  const combo = shortcutFromEvent(event);
+  if (!combo) return;
+  const action = Object.entries(state.shortcuts).find(([, assigned]) => assigned === combo)?.[0];
+  if (!action) return;
+  event.preventDefault();
+  void runShortcutAction(action);
+}
+
+// ------------------------------------------ shortcut settings (Task 024)
+
+function renderShortcutList() {
+  const list = dom.kbList;
+  if (!list) return;
+  const validated = validateShortcutMap(state.shortcuts);
+  const conflicted = new Set();
+  for (const conflict of validated.conflicts) {
+    conflicted.add(conflict.a);
+    conflicted.add(conflict.b);
+  }
+  list.replaceChildren();
+
+  for (const action of SHORTCUT_ACTIONS) {
+    const capturing = state.kbCapturing === action.id;
+    const combo = capturing ? t('kb_capture') : validated.shortcuts[action.id] || '—';
+    const row = h('div', { class: 'kb-row', role: 'listitem' }, [
+      h('span', { class: 'kb-label', text: t(action.labelKey) }),
+      h('span', {
+        class: 'kb-scope',
+        text: t(action.scope === 'global' ? 'kb_scope_global' : 'kb_scope_internal'),
+      }),
+      conflicted.has(action.id) ? h('span', { class: 'kb-badge', text: t('kb_conflict') }) : null,
+      action.scope === 'global'
+        ? h('button', {
+            class: 'kb-combo is-locked',
+            type: 'button',
+            'data-kb-global': 'true',
+            text: t('kb_browser_link_short'),
+            title: t('kb_global_note'),
+          })
+        : h('button', {
+            class: `kb-combo${capturing ? ' is-capturing' : ''}`,
+            type: 'button',
+            'data-kb-edit': action.id,
+            'aria-label': `${t(action.labelKey)}: ${combo}`,
+            text: combo,
+          }),
+    ]);
+    list.append(row);
+  }
+  if (state.kbCaptureError) {
+    list.append(h('p', { class: 'form-error', text: state.kbCaptureError, role: 'alert' }));
+  }
+}
+
+async function saveShortcut(actionId, combo) {
+  const next = { ...state.shortcuts, [actionId]: combo };
+  const validated = validateShortcutMap(next);
+  if (validated.conflicts.length) {
+    const other = validated.conflicts.find((c) => c.a === actionId || c.b === actionId);
+    const otherId = other ? (other.a === actionId ? other.b : other.a) : '';
+    const otherAction = SHORTCUT_ACTIONS.find((a) => a.id === otherId);
+    state.kbCaptureError = t('kb_conflict_with', { action: otherAction ? t(otherAction.labelKey) : otherId });
+    state.kbCapturing = null;
+    renderShortcutList();
+    return false;
+  }
+  try {
+    const result = await vault.setShortcuts(next);
+    state.shortcuts = result.shortcuts;
+    state.kbCapturing = null;
+    state.kbCaptureError = null;
+    renderShortcutList();
+    showToast(t('kb_saved', { combo }));
+    return true;
+  } catch (error) {
+    state.kbCaptureError = errText(error);
+    state.kbCapturing = null;
+    renderShortcutList();
+    return false;
+  }
+}
+
+function startShortcutCapture(actionId) {
+  state.kbCapturing = actionId;
+  state.kbCaptureError = null;
+  renderShortcutList();
+}
+
+function cancelShortcutCapture() {
+  state.kbCapturing = null;
+  state.kbCaptureError = null;
+  renderShortcutList();
+}
+
+/** Runs from the document keydown listener while a capture is active. */
+async function handleShortcutCapture(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === 'Escape') {
+    cancelShortcutCapture();
+    return;
+  }
+  const combo = shortcutFromEvent(event);
+  if (!combo) {
+    state.kbCaptureError = t('kb_press_valid');
+    renderShortcutList();
+    return;
+  }
+  if (isReservedShortcut(combo)) {
+    state.kbCaptureError = t('kb_invalid_reserved', { combo });
+    renderShortcutList();
+    return;
+  }
+  await saveShortcut(state.kbCapturing, combo);
+}
+
+async function resetShortcuts() {
+  try {
+    const result = await vault.setShortcuts({});
+    state.shortcuts = result.shortcuts;
+    state.kbCapturing = null;
+    state.kbCaptureError = null;
+    renderShortcutList();
+    showToast(t('kb_reset_done'));
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+function openBrowserShortcutSettings() {
+  // chrome:// pages cannot be linked to reliably from an extension page;
+  // opening a tab is the supported, privileged path.
+  try {
+    void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+  } catch {
+    showToast(t('kb_browser_blocked'), { tone: 'error' });
+  }
+}
+
+// ------------------------------------------ local statistics (Task 025)
+
+async function loadStatistics() {
+  const [activeView, trashView, tagList, activity] = await Promise.all([
+    vault.getLibrary({ view: 'all', limit: 0 }),
+    vault.getLibrary({ view: 'trash', limit: 0 }),
+    vault.listTags().catch(() => []),
+    vault.getActivity().catch(() => ({})),
+  ]);
+  return computeStats({
+    tabs: [...activeView.items, ...trashView.items],
+    folders: activeView.folders,
+    tags: tagList,
+    workspaces: state.workspaces,
+    sessions: state.sessions,
+    activity,
+  });
+}
+
+function statCard(value, label) {
+  return h('div', { class: 'stat-card' }, [
+    h('span', { class: 'stat-value', text: String(value) }),
+    h('span', { class: 'stat-label', text: label }),
+  ]);
+}
+
+function statBar(label, count, total, tone = '') {
+  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+  return h('div', { class: 'stat-bar-row' }, [
+    h('span', { class: 'stat-bar-label', text: label }),
+    h('span', { class: 'stat-bar-track', 'aria-hidden': 'true' }, [
+      h('span', { class: `stat-bar-fill${tone ? ` is-${tone}` : ''}`, style: `width:${pct}%` }),
+    ]),
+    h('span', { class: 'stat-bar-count', text: `${localeNumber(count)} · ${pct}%` }),
+  ]);
+}
+
+function statSection(title, children) {
+  return h('section', { class: 'stat-section' }, [
+    h('h2', { class: 'stat-section-title', text: title }),
+    ...children,
+  ]);
+}
+
+function renderStatsView() {
+  renderLoading();
+  void (async () => {
+    let stats;
+    try {
+      stats = await loadStatistics();
+    } catch {
+      if (state.view === 'stats') renderFatal(new Error(t('stats_error')));
+      return;
+    }
+    if (state.view !== 'stats') return;
+
+    const wrap = h('div', { class: 'stats-view' });
+    const n = localeNumber;
+
+    wrap.append(
+      h('div', { class: 'stat-cards' }, [
+        statCard(n(stats.totals.tabs), t('stats_pages')),
+        statCard(`${n(stats.totals.folders)} (${n(stats.totals.nestedFolders)} ${t('stats_nested_short')})`, t('stats_folders')),
+        statCard(n(stats.totals.tags), t('stats_tags')),
+        statCard(n(stats.totals.favorites), t('stats_favorites')),
+        statCard(n(stats.totals.readLater), t('stats_read_later')),
+        statCard(n(stats.totals.workspaces), t('stats_workspaces')),
+        statCard(n(stats.totals.sessions), t('stats_sessions')),
+        statCard(n(stats.totals.recentSaved), t('stats_recent_7d')),
+        statCard(n(stats.totals.trashed), t('stats_trashed')),
+        statCard(n(stats.totals.untagged), t('stats_untagged')),
+        statCard(n(stats.totals.withNotes), t('stats_with_notes')),
+        statCard(`${stats.readingProgress}%`, t('stats_progress')),
+      ]),
+    );
+
+    // Reading status distribution (glyph + word, never color alone).
+    const total = stats.totals.tabs;
+    wrap.append(
+      statSection(t('stats_reading'), [
+        statBar(`○ ${READING_STATUS_LABELS.unread}`, stats.status.unread, total, 'unread'),
+        statBar(`◐ ${READING_STATUS_LABELS.in_progress}`, stats.status.in_progress, total, 'progress'),
+        statBar(`● ${READING_STATUS_LABELS.completed}`, stats.status.completed, total, 'done'),
+      ]),
+    );
+
+    wrap.append(
+      statSection(
+        t('stats_domains'),
+        stats.topDomains.length
+          ? stats.topDomains.map((entry) => statBar(entry.domain, entry.count, stats.totals.tabs))
+          : [h('p', { class: 'stat-empty', text: t('stats_none') })],
+      ),
+      statSection(
+        t('stats_largest_folders'),
+        stats.largestFolders.length
+          ? stats.largestFolders.map((entry) => statBar(entry.name, entry.count, stats.totals.tabs))
+          : [h('p', { class: 'stat-empty', text: t('stats_none') })],
+      ),
+    );
+
+    // Activity: only data CofreTabs itself recorded — legacy unknowns are
+    // shown separately and never presented as zero activity.
+    const activityChildren = [
+      h('div', { class: 'stat-cards stat-cards-compact' }, [
+        statCard(n(stats.activity.openedViaCofretabs), t('stats_opened_total')),
+        statCard(n(stats.activity.neverOpened), t('stats_never_opened')),
+        statCard(n(stats.activity.unknownHistory), t('stats_unknown_history')),
+        statCard(n(stats.activity.sessionsSaved), t('stats_sessions_saved')),
+        statCard(n(stats.activity.sessionsRestored), t('stats_sessions_restored')),
+        statCard(n(stats.activity.tabsSavedBulk), t('stats_tabs_bulk')),
+        statCard(n(stats.activity.bookmarksImported), t('stats_bookmarks')),
+      ]),
+      h('p', { class: 'stat-hint', text: t('stats_unknown_hint') }),
+    ];
+    if (stats.activity.mostOpened.length) {
+      activityChildren.push(
+        h('div', { class: 'stat-most-opened' }, [
+          h('span', { class: 'stat-bar-label', text: t('stats_most_opened') }),
+          ...stats.activity.mostOpened.map((entry) =>
+            h('span', { class: 'multi-badge is-saved', text: `${entry.title.slice(0, 40)} · ${n(entry.openedCount)}` }),
+          ),
+        ]),
+      );
+    }
+    activityChildren.push(
+      h('button', {
+        class: 'btn btn-ghost btn-small',
+        type: 'button',
+        'data-action': 'stats-reset',
+        text: t('stats_reset'),
+      }),
+    );
+    wrap.append(statSection(t('stats_activity'), activityChildren));
+
+    dom.content.replaceChildren(wrap);
+  })();
+}
+
+async function resetActivityCounters() {
+  const confirmed = await confirmDialog({
+    title: t('stats_reset_confirm_title'),
+    message: t('stats_reset_confirm'),
+    confirmLabel: t('stats_reset'),
+  });
+  if (!confirmed) return;
+  try {
+    await vault.resetActivity();
+    showToast(t('stats_reset_done'));
+    renderStatsView();
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
   }
 }

@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CofreTabs — Your tabs. Your vault. Your device.</title>
+  <meta name="description" content="CofreTabs is a local-only, retro terminal tab vault for Chromium browsers. Save, close, organize and restore tabs with workspaces, sessions, bookmarks, a command palette and seven themes — no accounts, no cloud, no tracking.">
+  <meta name="theme-color" content="#080b08">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:title" content="CofreTabs — Your tabs. Your vault. Your device.">
+  <meta property="og:description" content="A local-only tab vault with a retro terminal soul. Save &amp; close, workspaces, sessions, bookmarks, command palette — v1.4.0. No accounts. No cloud. No tracking.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://madwolfstudios.com/projects/cofretabs">
+  <link rel="canonical" href="https://madwolfstudios.com/projects/cofretabs">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <script src="../../theme.js"></script>
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="CofreTabs home">
+        <img src="../../assets/icon128.png" width="32" height="32" alt="">
+        <span>COFRETABS</span>
+      </a>
+      <div class="header-actions">
+        <label class="site-theme-picker">
+          <span class="sr-only">Website theme</span>
+          <select id="site-theme" aria-label="Website theme">
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+            <option value="blush">Blush</option>
+            <option value="obsidian">Obsidian</option>
+            <option value="porcelain">Porcelain</option>
+            <option value="lavender">Lavender</option>
+            <option value="midnight">Midnight</option>
+          </select>
+        </label>
+        <nav aria-label="Primary">
+          <a href="#new">What's new</a>
+          <a href="#features">Features</a>
+          <a href="#gallery">Screens</a>
+          <a href="#devlog">Dev log</a>
+          <a href="#install">Install</a>
+          <a href="../../privacy.html">Privacy</a>
+          <a class="nav-github" href="https://github.com/MadalinWolf/CofreTabs" rel="noopener">GitHub</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="prompt" aria-hidden="true">madalinwolf@studio:~$ <span class="cursor">_</span></p>
+          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V1.4.0 — PRODUCTIVITY UPDATE</p>
+          <h1>Your tabs.<br>Your vault.<br><span class="accent">Your device.</span></h1>
+          <p class="lede">CofreTabs turns the tab you are reading into a permanent, searchable entry in a private vault — then goes further: save &amp; close in one press, capture whole windows as reusable sessions, group projects into workspaces, import your bookmarks, and run everything from a retro command palette. No account. No sync. No cloud.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">Download v1.4.0</a>
+            <a class="button" href="#install">Install from source</a>
+          </div>
+          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v1.4.0 published on GitHub Releases · 100% free · Not on the Chrome Web Store.</p>
+        </div>
+
+        <div class="terminal-card" aria-label="CofreTabs panel preview">
+          <div class="terminal-bar">
+            <span class="terminal-title">COFRETABS // PANEL — SAVE &amp; CLOSE</span>
+            <span class="terminal-close" aria-hidden="true">[x]</span>
+          </div>
+          <div class="terminal-body">
+            <p class="dim">// detected page</p>
+            <p class="file-title">The Unreasonable Effectiveness of Simple Tools</p>
+            <p class="url">example.com/notes/simple-tools</p>
+            <dl class="meta-grid">
+              <div><dt>host</dt><dd>example.com</dd></div>
+              <div><dt>folder</dt><dd class="accent">Example</dd></div>
+              <div><dt>status</dt><dd>ready</dd></div>
+              <div><dt>vault</dt><dd>local</dd></div>
+            </dl>
+            <div class="terminal-rule" aria-hidden="true"></div>
+            <div class="fake-button">&#9654; SAVE THIS TAB</div>
+            <div class="fake-button" style="margin-top:8px;opacity:.8;">&#9632; SAVE &amp; CLOSE</div>
+            <p class="faint" style="margin-top:10px;">[esc] close &nbsp; [enter] save &nbsp; saves first, closes second</p>
+          </div>
+        </div>
+      </div>
+      <div class="scanline" aria-hidden="true"></div>
+    </section>
+
+    <section class="strip" aria-label="Principles">
+      <div class="wrap strip-inner">
+        <span>[ LOCAL ONLY ]</span>
+        <span>[ NO ACCOUNTS ]</span>
+        <span>[ NO CLOUD ]</span>
+        <span>[ NO TRACKING ]</span>
+        <span>[ 7 THEMES ]</span>
+        <span>[ EN + ES ]</span>
+        <span>[ MIT LICENSED ]</span>
+      </div>
+    </section>
+
+    <!-- ================================================== WHAT'S NEW ==== -->
+    <section class="section" id="new">
+      <div class="wrap">
+        <p class="section-kicker">// 01 — WHAT'S NEW IN V1.4.0</p>
+        <h2>The Productivity Update.</h2>
+        <p class="section-lede">Version 1.4.0 adds eleven tasks of new capability on top of the approved Personalization and Organization phases — everything below ships in this release.</p>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Save &amp; Close</h3>
+            <p>One press stores the page <strong>first</strong>, then closes the browser tab — never the other way around. Already saved? The button becomes <strong>CLOSE TAB</strong> so you can close without duplicating. Every outcome is reported honestly.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Save multiple tabs</h3>
+            <p>Pick open tabs with checkboxes, choose a destination (automatic domain folders, any folder, or a new one) and save — or save &amp; close — in one confirmed, counted run. Incognito and restricted pages are never listed.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Workspaces</h3>
+            <p><strong>Game Development.</strong> University. Work. Group pages and folders by project with colors, emojis and icons. Workspaces <em>reference</em> your records — nothing is copied, and deleting one never deletes a page.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Browsing sessions</h3>
+            <p>Capture a whole window as a named, described, workspace-linked snapshot — order, pinned and active tabs included. Edit, reorder, duplicate and restore into the current or a new window with skip/focus/copy control over already-open pages.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Bookmark import</h3>
+            <p>Bring your browser's bookmarks in from an exported HTML file or directly from the browser. Preview the hierarchy, pick destinations, skip duplicates and undo the whole import in one step. Your original bookmarks are never modified.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Command palette</h3>
+            <p><span class="mono">Ctrl+Shift+K</span> opens a fuzzy search across commands, pages, folders, tags, workspaces and sessions — plus configurable in-app shortcuts with conflict detection, never firing while you type.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Local statistics</h3>
+            <p>A STATS dashboard: totals, reading progress, top domains, largest folders and local activity — opened via CofreTabs, never-opened vs unknown history kept honest. Derived from your records; counters only, resettable, no telemetry.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>English &amp; Español</h3>
+            <p>The whole interface speaks English and Spanish, switchable in settings or set to your system language. Your own titles, folders, tags and notes are never translated — and search operators stay canonical in both languages.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================== FEATURES ===== -->
+    <section class="section section-alt" id="features">
+      <div class="wrap">
+        <p class="section-kicker">// 02 — EVERYTHING IT CAN DO</p>
+        <h2>A vault, not another inbox.</h2>
+        <p class="section-lede">Three full phases of features in one small, local extension. Deliberately small, deliberately local, deliberately yours.</p>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <span class="feature-index">01</span>
+            <h3>Seven themes + custom accents</h3>
+            <p>Dark, Light, Blush, Obsidian, Porcelain, Lavender and Midnight — each with its own per-theme accent color, previewed live and synced between library and panel.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">02</span>
+            <h3>Real website folders</h3>
+            <p>Bundled Public Suffix List rules group <span class="mono">news.bbc.co.uk</span> under BBC — not <span class="mono">co.uk</span>. Folders nest six levels deep with colors, graphical icons and emojis.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">03</span>
+            <h3>Tags, pins &amp; smart folders</h3>
+            <p>Tag anything, pin the folders you live in, and build rule-based smart folders (<span class="mono">tag:</span>, <span class="mono">domain:</span>, <span class="mono">is:</span>, <span class="mono">status:</span>…) that update themselves.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">04</span>
+            <h3>Drag, drop, bulk</h3>
+            <p>Drag pages into folders and folders into folders, reorder manually, multi-select and act in bulk — with undo on every destructive step and a non-drag alternative everywhere.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">05</span>
+            <h3>Read Later &amp; reading status</h3>
+            <p>Mark pages Unread / In progress / Completed, queue them for later, and see reading progress at a glance in the statistics dashboard.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">06</span>
+            <h3>Search everything</h3>
+            <p>Titles, URLs, hostnames, folders, notes and tags — typed search, visual filter chips and smart folders all run through one engine, so they can never disagree.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">07</span>
+            <h3>Grid, list &amp; density</h3>
+            <p>Switch between a classic list and a grid of cards, plus Comfortable or Compact density — in the library, the folders view and the panel.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">08</span>
+            <h3>Trash with a way back</h3>
+            <p>Deleting a folder moves its tabs to Trash instead of destroying them. Permanent deletion exists — behind an explicit confirmation, never one click away.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">09</span>
+            <h3>Undo, everywhere</h3>
+            <p>Trash, bulk edits, tag changes, workspace and session operations — grouped bulk actions push a single undo entry, and permanent actions never pretend to be reversible.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">10</span>
+            <h3>Portable backups</h3>
+            <p>Versioned JSON export with everything — pages, folders, tags, smart folders, workspaces, sessions, language, shortcuts. Validated all-or-nothing import; older backup versions still restore.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">11</span>
+            <h3>Explicit saving</h3>
+            <p>Nothing is captured automatically. You review the title, host, folder and duplicate status first — the vault changes only when you press save.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">12</span>
+            <h3>Honest by design</h3>
+            <p>Success means saved; failure stays a failure. Statistics are derived, never fabricated. Sessions store URLs — never cookies, logins or form contents.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================== GALLERY ===== -->
+    <section class="section shot-section" id="gallery">
+      <div class="wrap">
+        <p class="section-kicker">// REAL UI — SEVEN THEMES, ONE VAULT</p>
+        <h2>Every screenshot is the real build.</h2>
+        <p class="section-lede">Captured from the actual extension in headless Chromium with demo data — a different feature in a different look, no recolored duplicates. Use the picker in the header to restyle this page too.</p>
+
+        <div class="gallery">
+          <figure class="shot-frame">
+            <img src="assets/library-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs library in the Dark theme: saved pages with tag chips, reading-status pills and Read Later flags, plus pinned folders, tags and smart folders in the sidebar.">
+            <figcaption><span class="dim">$</span> cofretabs --library <span class="dim">// Dark theme · tags + reading status</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/folders-nested-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs folders view in the Light theme: an expandable sidebar tree with nested subfolders, breadcrumbs and per-folder pin, rename and delete controls.">
+            <figcaption><span class="dim">$</span> cofretabs --folders <span class="dim">// Light theme · nested folders + breadcrumbs</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/search-filters-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs advanced search in the Obsidian theme with a blue accent: query text, a removable tag filter chip and matching results.">
+            <figcaption><span class="dim">$</span> cofretabs --search <span class="dim">// Obsidian theme · advanced search + filter chips</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/bulk-selection-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs multi-selection in the Blush theme: several rows checked with the bulk action toolbar offering tag, move, favorite, trash and session actions.">
+            <figcaption><span class="dim">$</span> cofretabs --bulk <span class="dim">// Blush theme · multi-select + bulk actions</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/smart-builder-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs smart folder builder in the Porcelain theme: rule conditions with field, operator and value selects and an add-condition control.">
+            <figcaption><span class="dim">$</span> cofretabs --smart <span class="dim">// Porcelain theme · smart folder rules</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/edit-dialog-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs edit dialog in the Lavender theme: title, URL, folder, note, tag editor, reading status and Read Later toggle.">
+            <figcaption><span class="dim">$</span> cofretabs --edit <span class="dim">// Lavender theme · edit dialog + tags</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/folder-icons-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs folder customization in the Midnight theme: color swatches, emoji input and the graphical folder icon picker.">
+            <figcaption><span class="dim">$</span> cofretabs --folder-style <span class="dim">// Midnight theme · colors, emojis, icons</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/undo-toast-v1.3.0.png" width="1440" height="1000" loading="lazy" alt="CofreTabs undo notification with a custom pink accent over the grid view, offering a single-click undo of the last bulk action.">
+            <figcaption><span class="dim">$</span> cofretabs --undo <span class="dim">// Dark + pink accent · undo toast over grid view</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt shot-section" aria-labelledby="new-shots-title">
+      <div class="wrap">
+        <p class="section-kicker">// V1.4.0 — THE PRODUCTIVITY UPDATE, ON SCREEN</p>
+        <h2 id="new-shots-title">New in v1.4.0.</h2>
+        <p class="section-lede">Save &amp; Close, multi-tab saving, session restoration, the command palette, local statistics and the Spanish interface — all captured from the shipped build.</p>
+
+        <div class="gallery">
+          <figure class="shot-frame">
+            <img src="assets/01-save-close-panel.png" width="1440" height="1000" loading="lazy" alt="The injected CofreTabs panel showing the SAVE THIS TAB and SAVE & CLOSE actions with terminal-style progress lines.">
+            <figcaption><span class="dim">$</span> cofretabs --save-and-close <span class="dim">// panel: SAVE &amp; CLOSE</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/02-multi-tab-selection.png" width="1440" height="1000" loading="lazy" alt="The Save Multiple Tabs dialog listing open tabs with checkboxes, current-window and saved badges, destination selector and save buttons.">
+            <figcaption><span class="dim">$</span> cofretabs --multi-save <span class="dim">// pick tabs, choose destination</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/09-session-restore.png" width="1440" height="1000" loading="lazy" alt="The Restore Session dialog with per-page checkboxes, current or new window destination and skip, focus or copy handling for already-open pages.">
+            <figcaption><span class="dim">$</span> cofretabs --session-restore <span class="dim">// restore options + duplicate handling</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/12-command-palette.png" width="1440" height="1000" loading="lazy" alt="The CofreTabs command palette dialog with a search input and a list of commands such as Save current tab, Create folder and Change theme.">
+            <figcaption><span class="dim">$</span> cofretabs --palette <span class="dim">// Ctrl+Shift+K · fuzzy command palette</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/15-statistics-dashboard.png" width="1440" height="1000" loading="lazy" alt="The local statistics dashboard with summary cards, reading-status bars, top domains, largest folders and local activity counters.">
+            <figcaption><span class="dim">$</span> cofretabs --stats <span class="dim">// local-only dashboard, zero telemetry</span></figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img src="assets/17-spanish-interface.png" width="1440" height="1000" loading="lazy" alt="The CofreTabs library fully translated into Spanish: navigation, buttons, sidebar sections and settings in Español.">
+            <figcaption><span class="dim">$</span> cofretabs --lang=es <span class="dim">// interfaz completa en español</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================== THEMES ====== -->
+    <section class="section" id="themes">
+      <div class="wrap">
+        <p class="section-kicker">// SEVEN THEMES, YOUR ACCENT</p>
+        <h2>Pick a look. Any look.</h2>
+        <p class="section-lede">The same seven themes ship in the extension and on this page — choose one in the header and it persists. Inside CofreTabs, every theme also takes a custom accent color of your choosing.</p>
+        <ul class="theme-legend">
+          <li><span class="theme-swatch" style="background:#080b08;" aria-hidden="true"></span> Dark — retro green</li>
+          <li><span class="theme-swatch" style="background:#f5f8f2;" aria-hidden="true"></span> Light — clean paper</li>
+          <li><span class="theme-swatch" style="background:#fff0f5;" aria-hidden="true"></span> Blush — soft pink</li>
+          <li><span class="theme-swatch" style="background:#101010;" aria-hidden="true"></span> Obsidian — mono black</li>
+          <li><span class="theme-swatch" style="background:#fafafa;border-color:#2563eb;" aria-hidden="true"></span> Porcelain — blue on white</li>
+          <li><span class="theme-swatch" style="background:#f3efff;border-color:#7048b6;" aria-hidden="true"></span> Lavender — violet calm</li>
+          <li><span class="theme-swatch" style="background:#0c1426;border-color:#64a9ff;" aria-hidden="true"></span> Midnight — deep blue</li>
+        </ul>
+        <p class="faint">Each theme ships with its own default accent — and inside the extension you can override the accent per theme, preview it live, and keep the library and the injected panel perfectly in sync.</p>
+      </div>
+    </section>
+
+    <!-- =================================================== DEV LOG ====== -->
+    <section class="section section-alt" id="devlog">
+      <div class="wrap">
+        <p class="section-kicker">// DEV LOG — HOW IT SHIPPED</p>
+        <h2>Every release, in order.</h2>
+        <p class="section-lede">Four development batches, each one tested, documented and released as a versioned GitHub Release with a checksummed zip.</p>
+
+        <div class="timeline">
+          <article class="timeline-entry">
+            <div>
+              <span class="timeline-version">v1.4.0</span>
+              <p class="timeline-date">29 December 2026</p>
+              <h3>Productivity Update</h3>
+            </div>
+            <div>
+              <p class="dim">// Tasks 017–027 — eleven tasks, 220 automated tests</p>
+              <ul>
+                <li><strong>Save &amp; Close</strong> — stores first, closes second, never duplicates silently.</li>
+                <li><strong>Multi-tab save</strong> — pick open tabs, destination folders, confirmed save-and-close runs.</li>
+                <li><strong>Workspaces + sessions</strong> — project scopes by reference; window snapshots you can edit and restore.</li>
+                <li><strong>Bookmark import</strong> — HTML file or direct browser import with preview and single-step undo.</li>
+                <li><strong>Command palette, shortcuts, statistics</strong> — Ctrl+Shift+K everything; local-only stats.</li>
+                <li><strong>English + Español</strong> — full interface translation with exact dictionary parity.</li>
+                <li>Storage schema v3 and backup schema v3 — additive, non-destructive, older backups still restore.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="timeline-entry">
+            <div>
+              <span class="timeline-version">v1.3.0</span>
+              <p class="timeline-date">29 December 2026</p>
+              <h3>Organization Update</h3>
+            </div>
+            <div>
+              <p class="dim">// Tasks 007–016 — owner-approved 161/161</p>
+              <ul>
+                <li><strong>Nested folders</strong> six levels deep with breadcrumbs and safe moves.</li>
+                <li><strong>Tags</strong> with bulk assignment; <strong>drag &amp; drop</strong> with manual ordering.</li>
+                <li><strong>Multi-select + bulk actions</strong>, pinned folders, undo everywhere.</li>
+                <li><strong>Smart folders</strong> (built-in and custom rules) and <strong>advanced search</strong> with one shared filter engine.</li>
+                <li>Read Later, reading status, trash-safe folder deletion, schema/backup v2.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="timeline-entry">
+            <div>
+              <span class="timeline-version">v1.2.0</span>
+              <p class="timeline-date">28 December 2026</p>
+              <h3>Personalization Update</h3>
+            </div>
+            <div>
+              <p class="dim">// Tasks 001–006</p>
+              <ul>
+                <li><strong>Seven themes</strong> with per-theme custom accent colors and live previews.</li>
+                <li><strong>Folder colors, graphical icons and emojis.</strong></li>
+                <li><strong>Grid/List views</strong> and <strong>Comfortable/Compact density</strong>, synced to the panel.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="timeline-entry">
+            <div>
+              <span class="timeline-version">v1.1.0</span>
+              <p class="timeline-date">25 October 2026</p>
+              <h3>Trash, notes &amp; polish</h3>
+            </div>
+            <div>
+              <ul>
+                <li>Trash with restore, per-tab notes, improved duplicate handling and the first website.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="timeline-entry">
+            <div>
+              <span class="timeline-version">v1.0.0</span>
+              <p class="timeline-date">25 October 2026</p>
+              <h3>First release</h3>
+            </div>
+            <div>
+              <ul>
+                <li>The retro local tab vault: explicit saving, automatic domain folders, search and JSON backups.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================ HOW IT WORKS ==== -->
+    <section class="section" id="how">
+      <div class="wrap">
+        <p class="section-kicker">// 03 — HOW IT WORKS</p>
+        <h2>Three steps. No account.</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-number">1</span>
+            <div>
+              <h3>Click the toolbar icon</h3>
+              <p>The panel slides in on the right. It reads the current tab only after that click, using <span class="mono">activeTab</span>.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">2</span>
+            <div>
+              <h3>Review, then save — or save &amp; close</h3>
+              <p>Nothing is captured automatically. Duplicate and restricted-page states are shown before you commit; <strong>SAVE &amp; CLOSE</strong> closes the tab only after the write succeeds.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-number">3</span>
+            <div>
+              <h3>Find it later</h3>
+              <p>Search, tag, nest, workspace, session — or hit <span class="mono">Ctrl+Shift+K</span> and type what you want. The vault lives in your browser profile.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ==================================================== PRIVACY ===== -->
+    <section class="section" id="privacy">
+      <div class="wrap privacy-grid">
+        <div>
+          <p class="section-kicker">// 04 — PRIVACY</p>
+          <h2>Nothing leaves the machine.</h2>
+          <p class="section-lede">No backend exists to receive your data. That is an architectural choice, not a promise in a policy footer.</p>
+          <a class="text-link" href="../../privacy.html">Read the full privacy policy →</a>
+        </div>
+        <ul class="checks">
+          <li>Vault stored in IndexedDB in your browser profile</li>
+          <li>No accounts, analytics, telemetry or ads</li>
+          <li>No remote scripts, fonts, styles or favicons</li>
+          <li>No host permissions; required set is only <span class="mono">activeTab</span> + <span class="mono">scripting</span></li>
+          <li><span class="mono">tabs</span> and <span class="mono">bookmarks</span> are <strong>optional</strong> — requested only when you use multi-tab save, session capture or direct bookmark import</li>
+          <li>Sessions store URLs only — never cookies, logins or form contents</li>
+          <li>Saved text rendered as text, never HTML</li>
+          <li>Statistics derived locally; optional counters you can reset</li>
+          <li>Backups created locally, downloaded by you</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ==================================================== INSTALL ===== -->
+    <section class="section section-alt" id="install">
+      <div class="wrap install-grid">
+        <div>
+          <p class="section-kicker">// 05 — INSTALL</p>
+          <h2>Load it yourself.</h2>
+          <p class="section-lede">There is no store listing yet. The install path today is an unpacked build — either grab the zip from the GitHub Release or build from source.</p>
+          <ol class="install-steps">
+            <li>Download <code>CofreTabs-v1.4.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">v1.4.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
+            <li>Open <code>chrome://extensions</code>.</li>
+            <li>Enable <strong>Developer mode</strong>.</li>
+            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v1.4.0/</code> folder (or <code>dist/</code> from a source build).</li>
+          </ol>
+          <p class="faint">Upgrading from an older version? Your data stays: schema upgrades are additive and non-destructive. Export a backup first if you want extra peace of mind.</p>
+          <p class="faint">Chrome 102+, Edge, Brave, Vivaldi or Opera. Only http(s) pages can be saved.</p>
+          <p class="faint">Older builds stay available: <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0" rel="noopener">v1.3.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0" rel="noopener">v1.0.0</a></p>
+        </div>
+        <div class="code-card">
+          <div class="code-card-head">terminal // building from source</div>
+          <pre><code><span class="dim">$</span> git clone https://github.com/MadalinWolf/CofreTabs.git
+<span class="dim">$</span> cd CofreTabs
+<span class="dim">$</span> npm install
+<span class="dim">$</span> npm run build
+<span class="accent">Built CofreTabs v1.4.0 → dist/</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================== RELEASE STATUS ==== -->
+    <section class="section status-section">
+      <div class="wrap">
+        <p class="section-kicker">// 06 — RELEASE STATUS</p>
+        <h2>v1.4.0 is live on GitHub.</h2>
+        <p class="section-lede">CofreTabs v1.4.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and this page lives at madwolfstudios.com/projects/cofretabs.</p>
+        <dl class="status-table">
+          <div><dt>Source + tests</dt><dd class="ok">220/220 passing</dd></div>
+          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">v1.4.0 published</a></dd></div>
+          <div><dt>Package</dt><dd class="ok">CofreTabs-v1.4.0.zip (sha256 recorded)</dd></div>
+          <div><dt>Languages</dt><dd class="ok">English · Español</dd></div>
+          <div><dt>Chrome Web Store</dt><dd class="warn">Not submitted</dd></div>
+          <div><dt>Website</dt><dd class="ok"><a href="https://madwolfstudios.com/projects/cofretabs" rel="noopener">madwolfstudios.com/projects/cofretabs</a></dd></div>
+          <div><dt>Donation link</dt><dd class="ok"><a href="https://github.com/sponsors/MadalinWolf" rel="noopener">GitHub Sponsors — pay what you want</a></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ======================================================= FAQ ====== -->
+    <section class="section" id="faq">
+      <div class="wrap">
+        <p class="section-kicker">// 07 — FAQ</p>
+        <h2>Straight answers.</h2>
+        <div class="faq">
+          <details>
+            <summary>Is CofreTabs really free?</summary>
+            <p>Completely. MIT-licensed, no premium tier, no subscriptions, no accounts. GitHub Sponsors and Gumroad accept voluntary contributions — including €0.</p>
+          </details>
+          <details>
+            <summary>Where does my data live?</summary>
+            <p>In your browser profile, in IndexedDB, on your device. There is no server. Export a JSON backup any time and own the file.</p>
+          </details>
+          <details>
+            <summary>What permissions does it need?</summary>
+            <p>Only <span class="mono">activeTab</span> and <span class="mono">scripting</span> — to read and save the tab you explicitly asked for. The optional <span class="mono">tabs</span> permission powers multi-tab save and session capture; the optional <span class="mono">bookmarks</span> permission powers direct bookmark import. Both are requested only when you use those features, and everything else works without them.</p>
+          </details>
+          <details>
+            <summary>Do sessions capture my logins or cookies?</summary>
+            <p>No. A session is a list of URLs, titles and tab states — nothing else. Restoring opens the pages; it does not replay cookies, forms or in-page progress, and the UI says so.</p>
+          </details>
+          <details>
+            <summary>Can I lose my data by updating?</summary>
+            <p>Storage upgrades are additive and non-destructive — old data keeps working, and backups from previous versions still import. Export a backup before any manual browser-data cleanup for extra peace of mind.</p>
+          </details>
+          <details>
+            <summary>Why isn't CofreTabs on the Chrome Web Store?</summary>
+            <p>The listing is prepared but not submitted yet. Until then, install from the GitHub Release with Load unpacked — the full instructions are above.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div>
+        <p class="footer-brand">COFRETABS</p>
+        <p class="faint">Your tabs. Your vault. Your device.</p>
+        <p class="faint">MIT © 2026 MadalinWolf.</p>
+      </div>
+      <div>
+        <p class="footer-head">Project</p>
+        <a href="https://github.com/MadalinWolf/CofreTabs" rel="noopener">GitHub</a>
+        <a href="https://madwolfstudios.com/" rel="noopener">MadalinWolf</a>
+        <a href="#devlog">Dev log</a>
+        <a href="../../privacy.html">Privacy</a>
+      </div>
+      <div>
+        <p class="footer-head">Support</p>
+        <a href="https://madwolfstudios.com/" rel="noopener">Contact MadalinWolf</a>
+        <a href="#install">Install guide</a>
+        <a href="https://github.com/sponsors/MadalinWolf" rel="noopener">Donate — pay what you want</a>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <p><span class="dim">madalinwolf@studio:~$</span> echo "thanks for reading" <span class="cursor">_</span></p>
+    </div>
+  </footer>
+</body>
+</html>

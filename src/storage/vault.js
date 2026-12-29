@@ -10,9 +10,9 @@
  *    `favorite` flag on tab records, so favoriting never moves a bookmark.
  *  - Schema version 2 adds the `tags` object store (additive; existing
  *    databases upgrade in place without touching stored rows). New optional
- *    fields — folder `parentId`/`sortOrder`/`pinned`/`pinnedOrder`/`icon`,
+ *    fields â€” folder `parentId`/`sortOrder`/`pinned`/`pinnedOrder`/`icon`,
  *    tab `tags`/`sortOrder`/`readingStatus`/`readLater`/`lastOpenedAt`/
- *    `openedCount` — default sensibly for records written by older versions,
+ *    `openedCount` â€” default sensibly for records written by older versions,
  *    so no row rewrite is required and every legacy record stays valid.
  *  - Duplicate detection compares the canonical URL of *active* entries only.
  *    A trashed entry does not block saving the page again.
@@ -49,6 +49,16 @@ import {
 } from '../lib/organize.js';
 import { normalizeAccentMap, normalizeHex } from '../lib/appearance.js';
 import {
+  MAX_SESSION_DESCRIPTION,
+  MAX_SESSION_NAME,
+  MAX_WORKSPACE_DESCRIPTION,
+  MAX_WORKSPACE_NAME,
+  normalizeSessionInput,
+  validateShortcutMap,
+  workspaceFolderIds,
+  workspaceTabIds,
+} from '../lib/productivity.js';
+import {
   cleanFolderName,
   cleanNote,
   cleanText,
@@ -57,7 +67,7 @@ import {
 } from '../lib/sanitize.js';
 
 export const DB_NAME = 'cofretabs';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export { FAVORITES_FOLDER_ID };
 
 export class VaultError extends Error {
@@ -309,24 +319,60 @@ export class Vault {
    * Compact payload for the in-page slide-over panel.
    * With `options.folderId` it returns a drill-down view of one folder:
    * its subfolders, its own saved pages and the breadcrumb path.
+   * With `options.workspaceId` the whole payload is scoped to that workspace.
    */
   async getPanelSnapshot(recentLimit = 5, folderLimit = 60, options = {}) {
-    return this._read(['tabs', 'folders'], async (tx) => {
-      const [folders, tabs] = await Promise.all([this._allFolders(tx), this._allTabs(tx)]);
+    return this._read(['tabs', 'folders', 'workspaces'], async (tx) => {
+      const [folders, tabs, workspaces] = await Promise.all([
+        this._allFolders(tx),
+        this._allTabs(tx),
+        this._allWorkspaces(tx),
+      ]);
       const active = tabs.filter((entry) => !entry.deletedAt).sort((a, b) => b.createdAt - a.createdAt);
       const decorated = withFavoritesFolder(decorateFolders(folders, tabs), tabs);
       const parentIds = new Set(folders.map((folder) => folder.parentId).filter(Boolean));
 
-      const pinnedFolders = decorated
+      // Workspace scope: effective tabs + assigned folder closure.
+      let workspace = null;
+      let scopedTabs = active;
+      let scopedFolders = decorated;
+      let folderScope = null;
+      if (typeof options.workspaceId === 'string' && options.workspaceId) {
+        workspace = workspaces.find((candidate) => candidate.id === options.workspaceId) || null;
+        if (workspace) {
+          const effective = workspaceTabIds(workspace, folders, tabs);
+          scopedTabs = active.filter((entry) => effective.has(entry.id));
+          folderScope = workspaceFolderIds(workspace, folders);
+          scopedFolders = decorated.filter(
+            (folder) => folder.id !== FAVORITES_FOLDER_ID && folderScope.has(folder.id),
+          );
+        }
+      }
+
+      const pinnedFolders = scopedFolders
         .filter((folder) => folder.pinned === true)
         .sort((a, b) => (a.pinnedOrder ?? 0) - (b.pinnedOrder ?? 0))
         .slice(0, 8)
         .map(publicFolder);
+      // Workspace switcher chips for the panel (Task019): references only.
+      const workspaceList = workspaces
+        .slice()
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .slice(0, 12)
+        .map((ws) => ({
+          id: ws.id,
+          name: ws.name,
+          color: normalizeFolderColor(ws.color),
+          emoji: normalizeFolderEmoji(ws.emoji),
+          icon: normalizeFolderIcon(ws.icon),
+          tabCount: workspaceTabIds(ws, folders, tabs)?.size ?? 0,
+        }));
       const stats = {
         active: active.length,
         trashed: tabs.length - active.length,
         folders: folders.length,
         favorites: active.filter((entry) => entry.favorite === true).length,
+        workspaceTabs: workspace ? scopedTabs.length : null,
       };
 
       // ---- drill-down mode (Task007): one folder's own view --------------
@@ -337,11 +383,14 @@ export class Vault {
         if (!isFavorites && !target) {
           throw new VaultError('FOLDER_NOT_FOUND', 'That folder no longer exists.');
         }
-        const inFolder = active
+        const inFolder = scopedTabs
           .filter((entry) => (isFavorites ? entry.favorite === true : entry.folderId === targetId))
           .slice(0, 60);
         const subfolders = decorateFolders(
-          folders.filter((folder) => (folder.parentId ?? null) === targetId),
+          folders.filter(
+            (folder) =>
+              (folder.parentId ?? null) === targetId && (!folderScope || folderScope.has(folder.id)),
+          ),
           tabs,
         ).map(publicFolder);
         const path = isFavorites
@@ -355,13 +404,16 @@ export class Vault {
           folderMode: true,
           currentFolder: isFavorites ? null : publicFolder(target),
           path,
+          workspaces: workspaceList,
+          workspace: workspace ? this.publicWorkspace(workspace) : null,
         };
       }
 
-      const visible = decorated
+      const visible = scopedFolders
         .filter(
           (folder, index) =>
-            index === 0 || // Favorites
+            (workspace && folderScope) ||
+            index === 0 || // Favorites (global view only)
             ((folder.parentId ?? null) === null &&
               (folder.count > 0 || parentIds.has(folder.id) || folder.pinned === true)),
         )
@@ -376,7 +428,9 @@ export class Vault {
         stats,
         folders: visible,
         pinnedFolders,
-        recent: active.slice(0, recentLimit).map(publicEntry),
+        recent: scopedTabs.slice(0, recentLimit).map(publicEntry),
+        workspaces: workspaceList,
+        workspace: workspace ? this.publicWorkspace(workspace) : null,
       };
     });
   }
@@ -397,13 +451,23 @@ export class Vault {
   }
 
   async getLibrary(options = {}) {
-    const { view = 'all', query = '', folderId = null, sort = 'newest', limit = 0, filters = null, smart = null } = options;
+    const {
+      view = 'all',
+      query = '',
+      folderId = null,
+      sort = 'newest',
+      limit = 0,
+      filters = null,
+      smart = null,
+      workspaceId = null,
+    } = options;
     const parsed = parseQuery(query);
-    return this._read(['tabs', 'folders', 'tags'], async (tx) => {
-      const [folders, tabs, tags] = await Promise.all([
+    return this._read(['tabs', 'folders', 'tags', 'workspaces'], async (tx) => {
+      const [folders, tabs, tags, workspaces] = await Promise.all([
         this._allFolders(tx),
         this._allTabs(tx),
         this._allTags(tx),
+        this._allWorkspaces(tx),
       ]);
       const decorated = withFavoritesFolder(decorateFolders(folders, tabs), tabs);
       const includeTrash = view === 'trash';
@@ -413,6 +477,23 @@ export class Vault {
         items = items.filter((entry) => entry.favorite === true);
       } else if (view === 'folder' && folderId) {
         items = items.filter((entry) => entry.folderId === folderId);
+      }
+
+      // Workspace scope (Task019): a canonical-record reference filter â€”
+      // never a copy. Direct members plus tabs inside assigned folders.
+      let workspace = null;
+      let visibleFolders = decorated;
+      if (workspaceId) {
+        workspace = workspaces.find((candidate) => candidate.id === workspaceId) || null;
+        if (workspace) {
+          const effective = workspaceTabIds(workspace, folders, tabs);
+          items = items.filter((entry) => effective.has(entry.id));
+          const folderScope = workspaceFolderIds(workspace, folders);
+          // The virtual Favorites collection is global, not workspace-scoped.
+          visibleFolders = decorated.filter(
+            (folder) => folder.id !== FAVORITES_FOLDER_ID && folderScope.has(folder.id),
+          );
+        }
       }
 
       const foldersById = new Map(folders.map((folder) => [folder.id, folder]));
@@ -426,7 +507,7 @@ export class Vault {
       // Typed text + structured filters (Task015): one shared predicate for
       // search and smart folders, so Grid/List results always agree. Visual
       // filters are applied IN ADDITION to the typed query (AND across
-      // categories, OR within multiple tags — see docs/ORGANIZATION.md).
+      // categories, OR within multiple tags â€” see docs/ORGANIZATION.md).
       if (parsed.text || parsed.hasFilters) {
         items = items.filter((entry) => matchesEntryFilters(entry, parsed, ctx));
       }
@@ -456,7 +537,8 @@ export class Vault {
         parsed,
         total,
         items: limited.map(publicEntry),
-        folders: decorated.map(publicFolder),
+        folders: visibleFolders.map(publicFolder),
+        workspace: workspace ? this.publicWorkspace(workspace) : null,
         stats: {
           active: tabs.filter((entry) => !entry.deletedAt).length,
           trashed: tabs.filter((entry) => Boolean(entry.deletedAt)).length,
@@ -473,7 +555,7 @@ export class Vault {
    * Save a page. Returns { created, duplicate, entry, folder, createdFolder }.
    * Throws VaultError for invalid URLs or storage failures.
    */
-  async saveTab({ url, title, faviconUrl = '', note = '' } = {}) {
+  async saveTab({ url, title, faviconUrl = '', note = '', folderId = null } = {}) {
     const classification = classifyUrl(url);
     if (!classification.ok) throw new VaultError('INVALID_URL', classification.error);
 
@@ -495,7 +577,16 @@ export class Vault {
       }
 
       const folders = await this._allFolders(tx);
-      const materialized = findOrCreateFolder(folders, classification.folderKey, classification.folderName);
+      // Explicit destination (bookmark import, bulk save): reuse or create the
+      // requested folder; otherwise fall back to automatic domain filing.
+      let materialized = null;
+      if (typeof folderId === 'string' && folderId) {
+        const target = folders.find((folder) => folder.id === folderId);
+        if (!target) throw new VaultError('FOLDER_NOT_FOUND', 'That destination folder no longer exists.');
+        materialized = { folder: target, created: false };
+      } else {
+        materialized = findOrCreateFolder(folders, classification.folderKey, classification.folderName);
+      }
       if (materialized.created) {
         await requestToPromise(folderStore.add(materialized.folder));
         folders.push(materialized.folder);
@@ -513,7 +604,7 @@ export class Vault {
         faviconUrl: cleanFavicon,
         note: cleanUserNote,
         favorite: false,
-        // Organization metadata — new records are tracked from birth, so
+        // Organization metadata â€” new records are tracked from birth, so
         // openedCount:0 means "reliably never opened" (vs null = legacy).
         tags: [],
         sortOrder: null,
@@ -715,7 +806,7 @@ export class Vault {
   /** Pins/unpins a folder (a reference, never a duplicate record). */
   async setFolderPinned(id, pinned) {
     if (id === FAVORITES_FOLDER_ID) {
-      throw new VaultError('PROTECTED_FOLDER', 'Favorites cannot be pinned — it is already always available.');
+      throw new VaultError('PROTECTED_FOLDER', 'Favorites cannot be pinned â€” it is already always available.');
     }
     return this._write(['folders'], async (tx) => {
       const folderStore = tx.objectStore('folders');
@@ -816,7 +907,7 @@ export class Vault {
 
   /** Permanent deletion is only allowed for entries already in the trash. */
   async deleteForever(id) {
-    return this._write(['tabs'], async (tx) => {
+    return this._write(['tabs', 'workspaces'], async (tx) => {
       const store = tx.objectStore('tabs');
       const entry = await requestToPromise(store.get(id));
       if (!entry) return { deleted: false };
@@ -824,18 +915,20 @@ export class Vault {
         throw new VaultError('NOT_TRASHED', 'Move the tab to the trash before deleting it permanently.');
       }
       await requestToPromise(store.delete(id));
+      await this._reconcileWorkspaceRefs(tx, { tabIds: [id], folderIds: [] });
       return { deleted: true, id };
     });
   }
 
   async emptyTrash() {
-    return this._write(['tabs'], async (tx) => {
+    return this._write(['tabs', 'workspaces'], async (tx) => {
       const store = tx.objectStore('tabs');
       const all = await this._allTabs(tx);
       const trashed = all.filter((entry) => Boolean(entry.deletedAt));
       for (const entry of trashed) {
         await requestToPromise(store.delete(entry.id));
       }
+      await this._reconcileWorkspaceRefs(tx, { tabIds: trashed.map((entry) => entry.id), folderIds: [] });
       return { deleted: trashed.length };
     });
   }
@@ -907,7 +1000,7 @@ export class Vault {
    * Deleting a folder never destroys saved pages (Task007 semantics):
    *  - its direct tabs move to the recoverable Trash (unchanged behavior);
    *  - its immediate subfolders are lifted to the deleted folder's parent
-   *    (root when it was top-level) — descendants and their tabs are kept,
+   *    (root when it was top-level) â€” descendants and their tabs are kept,
    *    so nothing is silently destroyed and no folder is orphaned;
    *  - with `options.trashDescendants`, tabs inside those lifted subfolders
    *    are ALSO moved to Trash (opt-in from the confirm dialog);
@@ -921,7 +1014,7 @@ export class Vault {
       // Favorites is virtual and built into the product; it cannot be deleted.
       throw new VaultError('PROTECTED_FOLDER', 'The Favorites folder is built in and cannot be deleted.');
     }
-    return this._write(['tabs', 'folders'], async (tx) => {
+    return this._write(['tabs', 'folders', 'workspaces'], async (tx) => {
       const folderStore = tx.objectStore('folders');
       const tabStore = tx.objectStore('tabs');
       const folder = await requestToPromise(folderStore.get(id));
@@ -966,6 +1059,10 @@ export class Vault {
       }
 
       await requestToPromise(folderStore.delete(id));
+      // Workspace references to the deleted folder are reconciled; the tabs
+      // themselves keep their ids (they are only trashed), so their direct
+      // workspace references survive Trash/restore as required.
+      await this._reconcileWorkspaceRefs(tx, { tabIds: [], folderIds: [id] });
       return {
         deletedFolder: folder.name,
         movedToTrash: trashedTabs.length,
@@ -1177,7 +1274,7 @@ export class Vault {
 
   /**
    * Records that a saved tab was opened through CofreTabs (local-only
-   * metadata for smart folders — never browser history). Legacy records
+   * metadata for smart folders â€” never browser history). Legacy records
    * without `openedCount` become tracked starting at1.
    */
   async recordOpen(id) {
@@ -1323,7 +1420,7 @@ export class Vault {
   async bulkDeleteForever(ids) {
     const idList = Array.isArray(ids) ? [...new Set(ids.filter((value) => typeof value === 'string' && value))] : [];
     if (!idList.length) return { deleted: 0, missing: [] };
-    return this._write(['tabs'], async (tx) => {
+    return this._write(['tabs', 'workspaces'], async (tx) => {
       const store = tx.objectStore('tabs');
       const missing = [];
       let deleted = 0;
@@ -1336,6 +1433,7 @@ export class Vault {
         await requestToPromise(store.delete(id));
         deleted += 1;
       }
+      await this._reconcileWorkspaceRefs(tx, { tabIds: idList, folderIds: [] });
       return { deleted, missing };
     });
   }
@@ -1365,17 +1463,464 @@ export class Vault {
     });
   }
 
+  // ----------------------------------------------------- workspaces (019)
+
+  async _allWorkspaces(tx) {
+    return requestToPromise(tx.objectStore('workspaces').getAll());
+  }
+
+  async _allSessions(tx) {
+    return requestToPromise(tx.objectStore('sessions').getAll());
+  }
+
+  /**
+   * Reference safety: strips permanently removed tab/folder ids from every
+   * workspace. Trash/restore never calls this, so associations survive both.
+   */
+  async _reconcileWorkspaceRefs(tx, { tabIds = [], folderIds = [] } = {}) {
+    if (!tabIds.length && !folderIds.length) return 0;
+    const store = tx.objectStore('workspaces');
+    const workspaces = await this._allWorkspaces(tx);
+    const badTabs = new Set(tabIds);
+    const badFolders = new Set(folderIds);
+    let updated = 0;
+    for (const workspace of workspaces) {
+      let changed = false;
+      if (Array.isArray(workspace.tabIds) && workspace.tabIds.some((id) => badTabs.has(id))) {
+        workspace.tabIds = workspace.tabIds.filter((id) => !badTabs.has(id));
+        changed = true;
+      }
+      if (Array.isArray(workspace.folderIds) && workspace.folderIds.some((id) => badFolders.has(id))) {
+        workspace.folderIds = workspace.folderIds.filter((id) => !badFolders.has(id));
+        changed = true;
+      }
+      if (changed) {
+        workspace.updatedAt = now();
+        await requestToPromise(store.put(workspace));
+        updated += 1;
+      }
+    }
+    return updated;
+  }
+
+  publicWorkspace(workspace, extra = {}) {
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      description: workspace.description || '',
+      color: normalizeFolderColor(workspace.color),
+      emoji: normalizeFolderEmoji(workspace.emoji),
+      icon: normalizeFolderIcon(workspace.icon),
+      tabIds: Array.isArray(workspace.tabIds) ? workspace.tabIds.filter((id) => typeof id === 'string') : [],
+      folderIds: Array.isArray(workspace.folderIds)
+        ? workspace.folderIds.filter((id) => typeof id === 'string')
+        : [],
+      createdAt: workspace.createdAt,
+      updatedAt: workspace.updatedAt,
+      ...extra,
+    };
+  }
+
+  /** All workspaces with effective tab counts (direct + assigned folders). */
+  async listWorkspaces() {
+    return this._read(['workspaces', 'tabs', 'folders'], async (tx) => {
+      const [workspaces, tabs, folders] = await Promise.all([
+        this._allWorkspaces(tx),
+        this._allTabs(tx),
+        this._allFolders(tx),
+      ]);
+      return workspaces
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .map((workspace) =>
+          this.publicWorkspace(workspace, {
+            tabCount: workspaceTabIds(workspace, folders, tabs)?.size ?? 0,
+            folderCount: Array.isArray(workspace.folderIds) ? workspace.folderIds.length : 0,
+          }),
+        );
+    });
+  }
+
+  async createWorkspace(input = {}) {
+    const name = cleanText(String(input.name ?? ''), MAX_WORKSPACE_NAME).trim();
+    if (!name) throw new VaultError('INVALID_NAME', 'Workspace names cannot be empty.');
+    const description = cleanText(String(input.description ?? ''), MAX_WORKSPACE_DESCRIPTION).trim();
+    return this._write(['workspaces'], async (tx) => {
+      const store = tx.objectStore('workspaces');
+      const existing = await this._allWorkspaces(tx);
+      const clash = existing.find((workspace) => workspace.name.toLowerCase() === name.toLowerCase());
+      if (clash) throw new VaultError('DUPLICATE_NAME', `A workspace is already called "${clash.name}".`);
+      const timestamp = now();
+      const workspace = {
+        id: newId('workspace'),
+        name,
+        description,
+        color: normalizeFolderColor(input.color),
+        emoji: normalizeFolderEmoji(input.emoji),
+        icon: normalizeFolderIcon(input.icon),
+        tabIds: [],
+        folderIds: [],
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await requestToPromise(store.add(workspace));
+      return this.publicWorkspace(workspace, { tabCount: 0, folderCount: 0 });
+    });
+  }
+
+  async updateWorkspace(id, changes = {}) {
+    return this._write(['workspaces'], async (tx) => {
+      const store = tx.objectStore('workspaces');
+      const workspace = await requestToPromise(store.get(id));
+      if (!workspace) throw new VaultError('WORKSPACE_NOT_FOUND', 'That workspace no longer exists.');
+      if (Object.prototype.hasOwnProperty.call(changes, 'name')) {
+        const name = cleanText(String(changes.name ?? ''), MAX_WORKSPACE_NAME).trim();
+        if (!name) throw new VaultError('INVALID_NAME', 'Workspace names cannot be empty.');
+        const clash = (await this._allWorkspaces(tx)).find(
+          (other) => other.id !== id && other.name.toLowerCase() === name.toLowerCase(),
+        );
+        if (clash) throw new VaultError('DUPLICATE_NAME', `A workspace is already called "${clash.name}".`);
+        workspace.name = name;
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'description')) {
+        workspace.description = cleanText(String(changes.description ?? ''), MAX_WORKSPACE_DESCRIPTION).trim();
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'color')) {
+        workspace.color = normalizeFolderColor(changes.color);
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'emoji')) {
+        workspace.emoji = normalizeFolderEmoji(changes.emoji);
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'icon')) {
+        workspace.icon = normalizeFolderIcon(changes.icon);
+      }
+      workspace.updatedAt = now();
+      await requestToPromise(store.put(workspace));
+      return this.publicWorkspace(workspace);
+    });
+  }
+
+  /** Adds/removes tab and folder references (validated, capped). */
+  async setWorkspaceMembership(id, changes = {}) {
+    return this._write(['workspaces', 'tabs', 'folders'], async (tx) => {
+      const store = tx.objectStore('workspaces');
+      const workspace = await requestToPromise(store.get(id));
+      if (!workspace) throw new VaultError('WORKSPACE_NOT_FOUND', 'That workspace no longer exists.');
+      const tabStore = tx.objectStore('tabs');
+      const folderStore = tx.objectStore('folders');
+
+      const apply = async (listKey, addIds, removeIds, storeToCheck) => {
+        const current = Array.isArray(workspace[listKey]) ? [...workspace[listKey]] : [];
+        const remove = new Set(Array.isArray(removeIds) ? removeIds : []);
+        const next = current.filter((entry) => !remove.has(entry));
+        for (const addId of Array.isArray(addIds) ? addIds : []) {
+          if (typeof addId !== 'string' || !addId || next.includes(addId)) continue;
+          if (!(await requestToPromise(storeToCheck.get(addId)))) {
+            throw new VaultError('NOT_FOUND', 'One of the selected items no longer exists.');
+          }
+          next.push(addId);
+          if (next.length > 10_000) throw new VaultError('TOO_MANY', 'A workspace cannot reference that many items.');
+        }
+        workspace[listKey] = next;
+      };
+
+      await apply('tabIds', changes.addTabIds, changes.removeTabIds, tabStore);
+      await apply('folderIds', changes.addFolderIds, changes.removeFolderIds, folderStore);
+      workspace.updatedAt = now();
+      await requestToPromise(store.put(workspace));
+      return this.publicWorkspace(workspace);
+    });
+  }
+
+  /** Deleting a workspace never touches its websites or folders. */
+  async deleteWorkspace(id) {
+    return this._write(['workspaces'], async (tx) => {
+      const store = tx.objectStore('workspaces');
+      const workspace = await requestToPromise(store.get(id));
+      if (!workspace) throw new VaultError('WORKSPACE_NOT_FOUND', 'That workspace no longer exists.');
+      await requestToPromise(store.delete(id));
+      return { workspace: this.publicWorkspace(workspace) };
+    });
+  }
+
+  /** Restores a workspace deleted in this session (same id, no duplicates). */
+  async restoreWorkspace(workspace) {
+    if (!workspace || !workspace.id) throw new VaultError('INVALID_SNAPSHOT', 'Nothing to restore.');
+    return this._write(['workspaces'], async (tx) => {
+      const store = tx.objectStore('workspaces');
+      if (await requestToPromise(store.get(workspace.id))) {
+        throw new VaultError('WORKSPACE_EXISTS', 'That workspace was created again and could not be restored.');
+      }
+      const record = { ...workspace };
+      delete record.tabCount;
+      delete record.folderCount;
+      await requestToPromise(store.put(record));
+      return this.publicWorkspace(record);
+    });
+  }
+
+  // --------------------------------------------------------- sessions (020)
+
+  publicSession(session) {
+    return {
+      id: session.id,
+      name: session.name,
+      description: session.description || '',
+      workspaceId: session.workspaceId || null,
+      entries: Array.isArray(session.entries) ? session.entries : [],
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    };
+  }
+
+  async listSessions() {
+    return this._read(['sessions'], async (tx) => {
+      const sessions = await this._allSessions(tx);
+      return sessions
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .map((session) => this.publicSession(session));
+    });
+  }
+
+  async createSession(input = {}) {
+    const normalized = normalizeSessionInput(input);
+    if (!normalized.ok) throw new VaultError('INVALID_SESSION', normalized.error);
+    return this._write(['sessions', 'workspaces'], async (tx) => {
+      if (normalized.session.workspaceId) {
+        const workspace = await requestToPromise(tx.objectStore('workspaces').get(normalized.session.workspaceId));
+        if (!workspace) throw new VaultError('WORKSPACE_NOT_FOUND', 'That workspace no longer exists.');
+      }
+      const timestamp = now();
+      const session = {
+        id: newId('session'),
+        ...normalized.session,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await requestToPromise(tx.objectStore('sessions').add(session));
+      return this.publicSession(session);
+    });
+  }
+
+  async updateSession(id, changes = {}) {
+    return this._write(['sessions', 'workspaces'], async (tx) => {
+      const store = tx.objectStore('sessions');
+      const session = await requestToPromise(store.get(id));
+      if (!session) throw new VaultError('SESSION_NOT_FOUND', 'That session no longer exists.');
+
+      if (Object.prototype.hasOwnProperty.call(changes, 'entries')) {
+        const normalized = normalizeSessionInput({
+          name: session.name,
+          description: session.description,
+          workspaceId: session.workspaceId,
+          entries: changes.entries,
+        });
+        if (!normalized.ok) throw new VaultError('INVALID_SESSION', normalized.error);
+        session.entries = normalized.session.entries;
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'name')) {
+        const normalized = normalizeSessionInput({ ...session, name: changes.name, entries: session.entries });
+        if (!normalized.ok) throw new VaultError('INVALID_SESSION', normalized.error);
+        session.name = normalized.session.name;
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'description')) {
+        session.description = cleanText(String(changes.description ?? ''), MAX_SESSION_DESCRIPTION).trim();
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'workspaceId')) {
+        const workspaceId = changes.workspaceId || null;
+        if (workspaceId) {
+          const workspace = await requestToPromise(tx.objectStore('workspaces').get(workspaceId));
+          if (!workspace) throw new VaultError('WORKSPACE_NOT_FOUND', 'That workspace no longer exists.');
+        }
+        session.workspaceId = workspaceId;
+      }
+      session.updatedAt = now();
+      await requestToPromise(store.put(session));
+      return this.publicSession(session);
+    });
+  }
+
+  async deleteSession(id) {
+    return this._write(['sessions'], async (tx) => {
+      const store = tx.objectStore('sessions');
+      const session = await requestToPromise(store.get(id));
+      if (!session) throw new VaultError('SESSION_NOT_FOUND', 'That session no longer exists.');
+      await requestToPromise(store.delete(id));
+      return { session: this.publicSession(session) };
+    });
+  }
+
+  /** Re-creates a session deleted in this session (same id, no duplicates). */
+  async restoreSession(session) {
+    if (!session || !session.id) throw new VaultError('INVALID_SNAPSHOT', 'Nothing to restore.');
+    return this._write(['sessions'], async (tx) => {
+      const store = tx.objectStore('sessions');
+      if (await requestToPromise(store.get(session.id))) {
+        throw new VaultError('SESSION_EXISTS', 'That session was created again and could not be restored.');
+      }
+      await requestToPromise(store.put({ ...session }));
+      return this.publicSession(session);
+    });
+  }
+
+  async duplicateSession(id) {
+    return this._write(['sessions'], async (tx) => {
+      const store = tx.objectStore('sessions');
+      const session = await requestToPromise(store.get(id));
+      if (!session) throw new VaultError('SESSION_NOT_FOUND', 'That session no longer exists.');
+      const timestamp = now();
+      const copy = {
+        ...session,
+        id: newId('session'),
+        name: `${session.name} (copy)`.slice(0, MAX_SESSION_NAME),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await requestToPromise(store.add(copy));
+      return this.publicSession(copy);
+    });
+  }
+
+  // ------------------------------------- activity / language / shortcuts
+
+  /** Minimal local activity counters (whitelisted keys only, never telemetry). */
+  async recordActivity(key, delta = 1) {
+    const allowed = ['sessionsSaved', 'sessionsRestored', 'tabsSavedBulk', 'bookmarksImported'];
+    if (!allowed.includes(key)) return null;
+    return this._write(['meta'], async (tx) => {
+      const store = tx.objectStore('meta');
+      const row = await requestToPromise(store.get('activity'));
+      let activity = {};
+      try {
+        const parsed = row ? JSON.parse(row.value) : null;
+        if (parsed && typeof parsed === 'object') activity = parsed;
+      } catch {
+        activity = {};
+      }
+      activity[key] = (Number(activity[key]) || 0) + delta;
+      await requestToPromise(store.put({ key: 'activity', value: JSON.stringify(activity) }));
+      return activity;
+    });
+  }
+
+  async getActivity() {
+    try {
+      const raw = await this.getMeta('activity');
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Clears the optional activity counters without touching any records. */
+  async resetActivity() {
+    await this.setMeta('activity', JSON.stringify({}));
+    return {};
+  }
+
+  async getLanguage() {
+    try {
+      const raw = await this.getMeta('language');
+      return ['auto', 'en', 'es'].includes(raw) ? raw : 'auto';
+    } catch {
+      return 'auto';
+    }
+  }
+
+  async setLanguage(lang) {
+    if (!['auto', 'en', 'es'].includes(lang)) {
+      throw new VaultError('INVALID_LANGUAGE', 'Unsupported language.');
+    }
+    await this.setMeta('language', lang);
+    return lang;
+  }
+
+  /** Validated internal shortcut map (see lib/productivity.js). */
+  async getShortcuts() {
+    try {
+      const raw = await this.getMeta('shortcuts');
+      const parsed = raw ? JSON.parse(raw) : null;
+      return validateShortcutMap(parsed && typeof parsed === 'object' ? parsed : {});
+    } catch {
+      return validateShortcutMap({});
+    }
+  }
+
+  async setShortcuts(map = {}) {
+    const validated = validateShortcutMap(map && typeof map === 'object' ? map : {});
+    if (validated.conflicts.length) {
+      throw new VaultError('SHORTCUT_CONFLICT', 'Two actions cannot share the same shortcut.');
+    }
+    await this.setMeta('shortcuts', JSON.stringify(validated.shortcuts));
+    return validated;
+  }
+
+  /**
+   * Removes exactly the records an import created (Task022 undo). Folders are
+   * deleted deepest-first; workspace references are reconciled. Pre-existing
+   * records are never touched because only imported ids are passed in.
+   */
+  async removeImportedRecords({ tabIds = [], folderIds = [] } = {}) {
+    const tabs = Array.isArray(tabIds) ? tabIds.filter((id) => typeof id === 'string' && id) : [];
+    const folders = Array.isArray(folderIds) ? folderIds.filter((id) => typeof id === 'string' && id) : [];
+    if (!tabs.length && !folders.length) return { tabs: 0, folders: 0 };
+    return this._write(['tabs', 'folders', 'workspaces'], async (tx) => {
+      const tabStore = tx.objectStore('tabs');
+      const folderStore = tx.objectStore('folders');
+      let removedTabs = 0;
+      for (const id of tabs) {
+        if (await requestToPromise(tabStore.get(id))) {
+          await requestToPromise(tabStore.delete(id));
+          removedTabs += 1;
+        }
+      }
+      const remaining = await this._allFolders(tx);
+      const depthOf = (id) => {
+        let depth = 1;
+        let cursor = remaining.find((folder) => folder.id === id);
+        const guard = new Set();
+        while (cursor && cursor.parentId && !guard.has(cursor.id)) {
+          guard.add(cursor.id);
+          cursor = remaining.find((folder) => folder.id === cursor.parentId);
+          depth += 1;
+          if (depth > MAX_FOLDER_DEPTH + 2) break;
+        }
+        return depth;
+      };
+      let removedFolders = 0;
+      const ordered = folders
+        .map((id) => ({ id, depth: depthOf(id) }))
+        .sort((a, b) => b.depth - a.depth);
+      for (const item of ordered) {
+        if (await requestToPromise(folderStore.get(item.id))) {
+          await requestToPromise(folderStore.delete(item.id));
+          removedFolders += 1;
+        }
+      }
+      await this._reconcileWorkspaceRefs(tx, { tabIds: tabs, folderIds: folders });
+      return { tabs: removedTabs, folders: removedFolders };
+    });
+  }
+
   async exportBackup(appVersion = '1.0.0') {
-    const { folders, tabs, tags } = await this._read(['tabs', 'folders', 'tags'], async (tx) => ({
-      folders: await this._allFolders(tx),
-      tabs: await this._allTabs(tx),
-      tags: await this._allTags(tx),
-    }));
-    const [smartRaw, theme, accents, density] = await Promise.all([
+    const { folders, tabs, tags, workspaces, sessions } = await this._read(
+      ['tabs', 'folders', 'tags', 'workspaces', 'sessions'],
+      async (tx) => ({
+        folders: await this._allFolders(tx),
+        tabs: await this._allTabs(tx),
+        tags: await this._allTags(tx),
+        workspaces: await this._allWorkspaces(tx),
+        sessions: await this._allSessions(tx),
+      }),
+    );
+    const [smartRaw, theme, accents, density, language, shortcuts, activity] = await Promise.all([
       this.getMeta('smartFolders').catch(() => null),
       this.getMeta('theme').catch(() => null),
       this.getMeta('accents').catch(() => null),
       this.getMeta('density').catch(() => null),
+      this.getMeta('language').catch(() => null),
+      this.getMeta('shortcuts').catch(() => null),
+      this.getMeta('activity').catch(() => null),
     ]);
     let smartFolders = [];
     try {
@@ -1384,8 +1929,34 @@ export class Vault {
     } catch {
       smartFolders = [];
     }
+    let shortcutMap = {};
+    try {
+      const parsed = shortcuts ? JSON.parse(shortcuts) : null;
+      if (parsed && typeof parsed === 'object') shortcutMap = validateShortcutMap(parsed).shortcuts;
+    } catch {
+      shortcutMap = {};
+    }
+    let activityMap = {};
+    try {
+      const parsed = activity ? JSON.parse(activity) : null;
+      if (parsed && typeof parsed === 'object') activityMap = parsed;
+    } catch {
+      activityMap = {};
+    }
     const appearance = theme ? { theme, accents, density } : null;
-    return buildBackup({ folders, tabs, tags, smartFolders, appearance, appVersion });
+    return buildBackup({
+      folders,
+      tabs,
+      tags,
+      smartFolders,
+      workspaces,
+      sessions,
+      language: ['auto', 'en', 'es'].includes(language) ? language : 'auto',
+      shortcuts: shortcutMap,
+      activity: activityMap,
+      appearance,
+      appVersion,
+    });
   }
 
   async importBackup(payload, mode = 'merge') {
@@ -1395,10 +1966,12 @@ export class Vault {
     const normalized = normalizeBackupData(payload);
     const timestamp = now();
 
-    const result = await this._write(['tabs', 'folders', 'tags'], async (tx) => {
+    const result = await this._write(['tabs', 'folders', 'tags', 'workspaces', 'sessions'], async (tx) => {
       const tabStore = tx.objectStore('tabs');
       const folderStore = tx.objectStore('folders');
       const tagStore = tx.objectStore('tags');
+      const workspaceStore = tx.objectStore('workspaces');
+      const sessionStore = tx.objectStore('sessions');
 
       let existingTabs = await this._allTabs(tx);
       let existingFolders = await this._allFolders(tx);
@@ -1409,6 +1982,12 @@ export class Vault {
         for (const entry of existingTabs) await requestToPromise(tabStore.delete(entry.id));
         for (const folder of existingFolders) await requestToPromise(folderStore.delete(folder.id));
         for (const tag of existingTags) await requestToPromise(tagStore.delete(tag.id));
+        for (const workspace of await this._allWorkspaces(tx)) {
+          await requestToPromise(workspaceStore.delete(workspace.id));
+        }
+        for (const session of await this._allSessions(tx)) {
+          await requestToPromise(sessionStore.delete(session.id));
+        }
         existingTabs = [];
         existingFolders = [];
         existingTags = [];
@@ -1497,14 +2076,19 @@ export class Vault {
 
       let imported = 0;
       let skipped = 0;
+      const tabIdMap = new Map(); // normalized-import id -> stored id
 
       for (const raw of normalized.tabs) {
         const key = raw.urlKey;
         if (raw.deletedAt && trashedUrlKeys.has(key)) {
+          const existing = existingTabs.find((tab) => tab.urlKey === key && Boolean(tab.deletedAt));
+          if (existing) tabIdMap.set(raw.id, existing.id); // membership maps to the kept record
           skipped += 1;
           continue;
         }
         if (!raw.deletedAt && activeUrlKeys.has(key)) {
+          const existing = existingTabs.find((tab) => tab.urlKey === key && !tab.deletedAt);
+          if (existing) tabIdMap.set(raw.id, existing.id);
           skipped += 1;
           continue;
         }
@@ -1552,6 +2136,7 @@ export class Vault {
           deletedAt: raw.deletedAt,
         };
         await requestToPromise(tabStore.add(entry));
+        tabIdMap.set(raw.id, entry.id);
         if (entry.deletedAt) {
           trashedUrlKeys.add(key);
         } else {
@@ -1560,7 +2145,90 @@ export class Vault {
         imported += 1;
       }
 
-      return { mode, imported, skipped, foldersCreated, removedExisting, tagsImported, tagsStored: existingTags.length };
+      // ---- sessions (Task020): URL snapshots, validated, id-deduped ------
+      const existingSessionIds = new Set((await this._allSessions(tx)).map((session) => session.id));
+      let sessionsImported = 0;
+      for (const raw of normalized.sessions) {
+        if (mode === 'merge' && existingSessionIds.has(raw.id)) continue;
+        const normalizedSession = normalizeSessionInput({
+          name: raw.name,
+          description: raw.description,
+          workspaceId: raw.workspaceId,
+          entries: raw.entries,
+        });
+        if (!normalizedSession.ok) continue; // invalid sessions are skipped, never fatal
+        const session = {
+          id: existingSessionIds.has(raw.id) ? newId('session') : raw.id,
+          ...normalizedSession.session,
+          workspaceId: null, // linked below once workspaces exist
+          rawWorkspaceId: raw.workspaceId || null,
+          createdAt: raw.createdAt,
+          updatedAt: raw.updatedAt,
+        };
+        await requestToPromise(sessionStore.add(session));
+        existingSessionIds.add(session.id);
+        sessionsImported += 1;
+      }
+
+      // ---- workspaces (Task019): references remapped to stored ids -------
+      const storedTabs = await this._allTabs(tx); // includes tabs imported above
+      const existingWorkspaceIds = new Set((await this._allWorkspaces(tx)).map((workspace) => workspace.id));
+      const workspaceIdByRaw = new Map(); // raw workspace id -> stored id
+      let workspacesImported = 0;
+      for (const raw of normalized.workspaces) {
+        let finalId;
+        if (mode === 'merge' && existingWorkspaceIds.has(raw.id)) {
+          finalId = raw.id; // merge keeps the existing workspace of the same id
+        } else if (existingWorkspaceIds.has(raw.id)) {
+          finalId = newId('workspace');
+        } else {
+          finalId = raw.id;
+        }
+        const workspace = {
+          id: finalId,
+          name: raw.name,
+          description: raw.description || '',
+          color: raw.color ?? null,
+          emoji: raw.emoji ?? null,
+          icon: raw.icon ?? null,
+          tabIds: (raw.tabIds || [])
+            .map((tabId) => tabIdMap.get(tabId))
+            .filter((tabId) => tabId && storedTabs.some((tab) => tab.id === tabId)),
+          folderIds: (raw.folderIds || [])
+            .map((folderId) => folderIdMap.get(folderId))
+            .filter((folderId) => folderId && existingFolders.some((folder) => folder.id === folderId)),
+          createdAt: raw.createdAt,
+          updatedAt: raw.updatedAt,
+        };
+        if (!(mode === 'merge' && existingWorkspaceIds.has(raw.id))) {
+          await requestToPromise(workspaceStore.add(workspace));
+          existingWorkspaceIds.add(workspace.id);
+          workspacesImported += 1;
+        }
+        workspaceIdByRaw.set(raw.id, finalId);
+      }
+
+      // Link sessions to their stored workspace (by raw reference), then drop
+      // the temporary link field.
+      for (const session of await this._allSessions(tx)) {
+        if (session.rawWorkspaceId === undefined) continue;
+        const mapped = workspaceIdByRaw.get(session.rawWorkspaceId) ?? null;
+        delete session.rawWorkspaceId;
+        session.workspaceId = mapped;
+        await requestToPromise(sessionStore.put(session));
+      }
+
+      return {
+        mode,
+        imported,
+        skipped,
+        foldersCreated,
+        removedExisting,
+        tagsImported,
+        tagsStored: existingTags.length,
+        sessionsImported,
+        workspacesImported,
+      };
     });
 
     // Smart folders live in meta (definitions, not records). Replace overwrites;
@@ -1590,6 +2258,25 @@ export class Vault {
       await this.setMeta('theme', normalized.appearance.theme);
       await this.setMeta('accents', JSON.stringify(normalized.appearance.accents));
       await this.setMeta('density', normalized.appearance.density);
+    }
+
+    // Language, shortcuts and activity (Task024/025/026): restored fully by
+    // a replace import; a merge only fills keys that are not set yet, so an
+    // import can never silently rewrite the user's current preferences.
+    if (mode === 'replace') {
+      if (normalized.language) await this.setMeta('language', normalized.language);
+      await this.setMeta('shortcuts', JSON.stringify(normalized.shortcuts || {}));
+      await this.setMeta('activity', JSON.stringify(normalized.activity || {}));
+    } else {
+      if (normalized.language && !(await this.getMeta('language'))) {
+        await this.setMeta('language', normalized.language);
+      }
+      if (!(await this.getMeta('shortcuts')) && normalized.shortcuts) {
+        await this.setMeta('shortcuts', JSON.stringify(normalized.shortcuts));
+      }
+      if (!(await this.getMeta('activity')) && normalized.activity) {
+        await this.setMeta('activity', JSON.stringify(normalized.activity));
+      }
     }
 
     return { ...result, smartFolders: storedSmart.length };
@@ -1647,11 +2334,20 @@ function upgradeDatabase(db, oldVersion, versionTx = null) {
   }
   // Schema 2 (Organization Update): tags store only. Additive and guarded so
   // the migration is idempotent and never touches existing rows. The meta
-  // bookkeeping goes through the versionchange transaction (spec-portable —
+  // bookkeeping goes through the versionchange transaction (spec-portable â€”
   // `db.objectStore()` is not available during upgrade in every IndexedDB
   // implementation).
   if (oldVersion < 2 && !db.objectStoreNames.contains('tags')) {
     db.createObjectStore('tags', { keyPath: 'id' });
+    if (oldVersion >= 1 && db.objectStoreNames.contains('meta') && versionTx) {
+      versionTx.objectStore('meta').put({ key: 'schemaVersion', value: SCHEMA_VERSION });
+    }
+  }
+  // Schema 3 (Productivity Update): workspaces + sessions stores. Same
+  // guarded, additive, idempotent contract â€” no existing row is rewritten.
+  if (oldVersion < 3) {
+    if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: 'id' });
+    if (!db.objectStoreNames.contains('sessions')) db.createObjectStore('sessions', { keyPath: 'id' });
     if (oldVersion >= 1 && db.objectStoreNames.contains('meta') && versionTx) {
       versionTx.objectStore('meta').put({ key: 'schemaVersion', value: SCHEMA_VERSION });
     }
@@ -1748,7 +2444,7 @@ function decorateFolders(folders, tabs) {
     const previous = lastSaved.get(entry.folderId) ?? 0;
     if (entry.createdAt > previous) lastSaved.set(entry.folderId, entry.createdAt);
   }
-  // Manual order (sortOrder, nulls last) then name — the same comparator the
+  // Manual order (sortOrder, nulls last) then name â€” the same comparator the
   // sidebar tree and DnD reordering use, so every folder surface agrees.
   return sortFolderSiblings(
     folders.map((folder) => ({

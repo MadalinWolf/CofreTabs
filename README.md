@@ -37,16 +37,16 @@ Everything lives in IndexedDB inside your browser profile. There is no backend, 
 
 ### 📥 Downloads
 
-**CofreTabs v1.3.0 is available for free!**
+**CofreTabs v1.4.0 is available for free!**
 
 Choose whichever platform you prefer. Both provide the same free browser extension, with no premium features, subscriptions, or hidden costs.
 
 | Platform | Availability | Get it |
 |:--|:--|:--|
-| 💾 GitHub Releases | ✅ v1.3.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
+| 💾 GitHub Releases | ✅ v1.4.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
 | 🛍️ Gumroad | ✅ Available · Pay What You Want | [Download Free on Gumroad](https://madalinwolf.gumroad.com/l/cofretabs) |
 
-**Older versions stay available:** [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
+**Older versions stay available:** [v1.3.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) · [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
 
 **💚 Want to support development?** Gumroad lets you choose your own contribution, including **€0**. You can download CofreTabs completely free, or contribute any amount you wish.
 
@@ -54,7 +54,7 @@ Choose whichever platform you prefer. Both provide the same free browser extensi
 
 For the latest updates and source code, visit the [GitHub repository](https://github.com/MadalinWolf/CofreTabs).
 
-**Current version:** `1.3.0`
+**Current version:** `1.4.0`
 
 **Browser compatibility:** Chrome 102+, Microsoft Edge 102+, Brave, Vivaldi, and Opera (Chromium-based browsers supporting Manifest V3).
 
@@ -173,6 +173,38 @@ Combine plain words with lightweight filters — `documentation tag:python is:fa
 ### 🖱️ Drag & Drop
 
 Drag pages into folders, drag folders into other folders (or back to the root) and reorder pages and folders manually with the **Manual order** sort — with clear valid/invalid drop indicators. Every drag has a non-drag alternative (MOVE menus, the folder Parent select, ↑/↓ buttons), so a mouse is never required.
+
+### ⏹ Save & Close
+
+The injected panel's secondary **SAVE & CLOSE** action stores the page first and only then closes that browser tab — never the other way around. If the page is already saved, the button becomes **CLOSE TAB** so you can close without creating a duplicate, and every outcome (saved, saved-but-not-closed, not-saved) is reported honestly.
+
+### 🗂 Save Multiple Tabs
+
+The **SAVE MULTIPLE** dialog lists your open tabs with current-window and already-saved badges, lets you pick a destination (automatic domain folders, any existing folder, or a new one) and save — or save and close — in one confirmed, counted operation. Incognito and restricted pages are never listed, and the optional `tabs` permission is requested only when you use the feature.
+
+### 🌐 Workspaces
+
+Group pages and folders by project — **Game Development**, **University**, **Work** — with a sidebar switcher, colors/emojis/icons and a scoped library view. Workspaces reference your existing records: nothing is copied, switching never hides anything from **All workspaces**, and deleting a workspace never deletes a page.
+
+### 📕 Browsing Sessions
+
+Capture your current window (or any selection) as a named, workspace-linked **session** — title, URL, order, pinned and active state, nothing else. Edit entries, reorder, duplicate, and restore into the current or a new window with skip/focus/copy handling for pages that are already open.
+
+### 🔖 Bookmark Import
+
+Bring your browser's bookmarks in from an exported **HTML file** or directly from the browser (optional permission, asked only when you press the button). Preview the hierarchy, pick destinations (keep folders, by domain, existing folder, new root), skip duplicates and undo the whole import in one step. Your original bookmarks are never modified.
+
+### ⌨️ Command Palette & Shortcuts
+
+Press **Ctrl+Shift+K** (or the topbar button) for the retro command palette: fuzzy search across commands, saved pages, folders, tags, workspaces and sessions with keyboard navigation. Frequent actions also get configurable in-app shortcuts (conflict-checked, never firing while you type); browser-managed shortcuts link straight to the browser's settings page.
+
+### 📊 Local Statistics
+
+A **STATS** dashboard with summary cards, reading-status distribution, top domains, largest folders and local activity — opened via CofreTabs, never-opened vs unknown history, session and import counters. Everything is derived from your own records on your own device; optional counters can be reset without touching any data.
+
+### 🌐 English & Español
+
+The interface speaks **English** and **Spanish**, switchable in settings (or set to your system language). The choice persists, applies to the library immediately and reaches the panel on its next open. Website titles, folder names, tags and notes are never translated — and the advanced search operators stay English in both languages.
 
 ### ▦ Grid/List Views and Density
 
@@ -477,17 +509,17 @@ The store listings are not currently published. Use the manual installation inst
 
 ## 📦 Release Status
 
-**Version in the source manifest and package metadata: `1.3.0`.**
+**Version in the source manifest and package metadata: `1.4.0`.**
 
 | Item | Status |
 |:--|:--|
 | Source repository | ✅ Public |
-| Current version | `1.3.0` |
+| Current version | `1.4.0` |
 | Price | ✅ Free (donations optional) |
 | Chrome Web Store | Not published |
 | Microsoft Edge Add-ons | Not published |
-| GitHub Releases | ✅ [CofreTabs v1.3.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) |
-| Previous releases | [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
+| GitHub Releases | ✅ [CofreTabs v1.4.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0) |
+| Previous releases | [v1.3.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) · [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
 
 Store listing copy and submission preparation are documented in [`docs/STORE.md`](docs/STORE.md) and [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md).
 
@@ -607,7 +639,7 @@ Your support helps keep independent development, testing, documentation, and fut
 ## 🔗 Official Links
 
 - 🐺 **Website:** [MadalinWolf](https://madwolfstudios.com/)
-- 🌐 **CofreTabs page:** [madwolfstudios.com/cofretabs](https://madwolfstudios.com/cofretabs)
+- 🌐 **CofreTabs page:** [madwolfstudios.com/cofretabs](https://madwolfstudios.com/projects/cofretabs)
 - 💻 **Source code:** [GitHub Repository](https://github.com/MadalinWolf/CofreTabs)
 - 📦 **Releases:** [GitHub Releases](https://github.com/MadalinWolf/CofreTabs/releases)
 - 📝 **Privacy policy:** [`docs/PRIVACY.md`](docs/PRIVACY.md)

@@ -33,14 +33,17 @@ test('manifest is a minimal Manifest V3 extension', () => {
   assert.ok(manifest.description.length <= 132);
   assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting']);
   assert.equal(manifest.host_permissions, undefined);
-  assert.equal(manifest.optional_permissions, undefined);
+  // Optional permissions are requested only when the matching feature is used
+  // explicitly (multi-tab save/session capture needs `tabs` metadata; direct
+  // bookmark import needs `bookmarks`). Everything else works without them.
+  assert.deepEqual([...manifest.optional_permissions].sort(), ['bookmarks', 'tabs']);
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.action.default_popup, undefined);
   assert.equal(manifest.background.type, 'module');
   assert.equal(manifest.background.service_worker, 'src/background/service-worker.js');
   assert.ok(manifest.content_security_policy.extension_pages);
   assert.doesNotMatch(manifest.content_security_policy.extension_pages, /unsafe-(?:inline|eval)/);
-  assert.equal(manifest.homepage_url, 'https://madwolfstudios.com/cofretabs');
+  assert.equal(manifest.homepage_url, 'https://madwolfstudios.com/projects/cofretabs');
 });
 
 test('all manifest resources exist and icons have the declared dimensions', async () => {

@@ -1098,3 +1098,71 @@
   padding: 0 4px;
   border-radius: 2px;
 }
+
+/* --------------------------------------------- Save & Close (Task 017) */
+.ct-save-close-btn {
+  margin-top: 6px;
+  min-height: 40px;
+  color: var(--ct-text);
+  background: var(--ct-tile-bg-soft, rgba(16, 22, 16, 0.35));
+  border-color: var(--ct-line);
+  text-shadow: none;
+  letter-spacing: 0.12em;
+  font-size: 12px;
+}
+
+.ct-save-close-btn:hover:not(:disabled) {
+  color: var(--ct-green);
+  border-color: var(--ct-green-2);
+  background: var(--ct-glow);
+  text-shadow: none;
+}
+
+.ct-save-close-btn.is-busy {
+  color: var(--ct-muted);
+  border-color: var(--ct-line);
+}
+
+/* ------------------------------------------ workspace chips (Task 019) */
+.ct-workspaces {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ct-workspaces[hidden] { display: none; }
+.ct-ws-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  padding: 3px 7px;
+  font: inherit;
+  font-size: 10px;
+  color: var(--ct-text);
+  background: var(--ct-tile-bg);
+  border: 1px solid var(--ct-line);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.ct-ws-chip:hover { border-color: var(--ct-line-strong); }
+.ct-ws-chip:focus-visible { outline: 1px solid var(--ct-green); outline-offset: 1px; }
+.ct-ws-chip[aria-pressed="true"] {
+  border-color: var(--ct-green-2);
+  background: var(--ct-glow);
+  color: var(--ct-green);
+}
+.ct-ws-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--ws-accent, var(--ct-green-2));
+}
+.ct-ws-dot-all { background: var(--ct-muted); }
+.ct-ws-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

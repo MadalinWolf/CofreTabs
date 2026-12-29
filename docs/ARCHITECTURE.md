@@ -59,12 +59,13 @@ A declared content script would run on every page load and would require host
 permissions (or broad `matches`). That conflicts with the privacy model. The
 panel is injected only after an explicit toolbar click, using `activeTab`.
 
-## Data model (IndexedDB schema v2)
+## Data model (IndexedDB schema v3)
 
-Database: `cofretabs`. Schema v2 is additive: the only structural change over
-v1 is the `tags` store, created by a guarded, idempotent upgrade that never
-rewrites existing rows. All organization fields are optional on existing
-records and normalize to safe defaults when read, so v1 data stays valid.
+Database: `cofretabs`. Schema v3 is additive: the structural changes over v1
+are the `tags` store (v2) and the `workspaces`/`sessions` stores (v3), all
+created by guarded, idempotent upgrades that never rewrite existing rows. All
+new fields are optional on existing records and normalize to safe defaults
+when read, so v1/v2 data stays valid.
 
 ### `tabs` store
 
@@ -120,9 +121,26 @@ live in `src/lib/organize.js`.
 ### `meta` store
 
 Holds the schema version (`schemaVersion`), appearance mirrors
-(`theme`/`density`/`accents`), and the smart-folder definition list
-(`smartFolders`, JSON). `init()` creates stores/indexes if needed; the v1 → v2
-upgrade adds only the `tags` store and is safe to run repeatedly.
+(`theme`/`density`/`accents`), the smart-folder definition list
+(`smartFolders`, JSON), the language preference (`language`), the internal
+shortcut map (`shortcuts`, JSON) and local activity counters (`activity`,
+JSON). `init()` creates stores/indexes if needed; the v1 → v3 upgrade adds
+only the `tags`, `workspaces` and `sessions` stores and is safe to run
+repeatedly.
+
+### `workspaces` store (v3)
+
+`{ id, name, description, color, emoji, icon, tabIds[], folderIds[],
+createdAt, updatedAt }`. Membership is **by reference** — workspaces never
+copy website or folder records. References are reconciled when a tab or
+folder is permanently deleted (Trash/restore keeps them untouched).
+
+### `sessions` store (v3)
+
+`{ id, name, description, workspaceId, entries[{url,title,pinned,active,
+windowIndex}], createdAt, updatedAt }` — URL snapshots of browser tabs.
+Restoring never modifies the stored session; cookies and page state are
+deliberately not captured.
 
 ## URL and folder classification
 

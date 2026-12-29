@@ -76,8 +76,8 @@ alternative, tab organizer, offline, retro terminal
 
 ## Support / homepage copy
 
-Homepage: <https://madwolfstudios.com/cofretabs>
-Support: <https://madwolfstudios.com/cofretabs> (replace with the public GitHub issues URL
+Homepage: <https://madwolfstudios.com/projects/cofretabs>
+Support: <https://madwolfstudios.com/projects/cofretabs> (replace with the public GitHub issues URL
 once the repository is published)
 
 ## Screenshot captions
