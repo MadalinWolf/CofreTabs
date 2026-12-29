@@ -4,15 +4,29 @@
  * Imported files are untrusted. Validation is strict: the whole import fails
  * with a readable error rather than silently accepting half a broken backup.
  * Nothing here performs I/O - the storage layer decides how to persist data.
+ *
+ * Schema history:
+ *  - v1: original flat format (tabs + folders with color/emoji).
+ *  - v2 (Organization Update): adds folder hierarchy/order/pins/icon, tags,
+ *    tag associations, reading metadata, smart-folder definitions and an
+ *    optional appearance snapshot. v1 files import unchanged (missing fields
+ *    normalize to safe defaults); v2 files are rejected by older builds with
+ *    a clear "newer version" error instead of silently dropping data.
  */
 import { classifyUrl, normalizeHostname } from './domain.js';
 import { cleanFolderName, cleanNote, cleanText, normalizeFavicon, MAX_TITLE } from './sanitize.js';
 import { normalizePageUrl } from './url.js';
+import { normalizeFolderColor, normalizeFolderEmoji, normalizeFolderIcon } from './folders.js';
+import { normalizeTagName, sanitizeHierarchy, validateSmartDefinition, READING_STATUSES } from './organize.js';
+import { normalizeAccentMap, DENSITIES } from './appearance.js';
+import { normalizeTheme } from './theme.js';
 
 export const BACKUP_FORMAT = 'cofretabs-backup';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 export const MAX_IMPORT_TABS = 100_000;
 export const MAX_IMPORT_FOLDERS = 10_000;
+export const MAX_IMPORT_TAGS = 5_000;
+export const MAX_IMPORT_SMART_FOLDERS = 500;
 export const MAX_BACKUP_TEXT_LENGTH = 80 * 1024 * 1024;
 
 export class BackupError extends Error {
@@ -36,9 +50,19 @@ function optionalTimestamp(value) {
  * Build a portable backup object from database records.
  * Includes trashed entries so a restore is a complete restore.
  */
-export function buildBackup({ folders, tabs, appVersion = '1.0.0', exportedAt = new Date().toISOString() }) {
+export function buildBackup({
+  folders,
+  tabs,
+  tags = [],
+  smartFolders = [],
+  appearance = null,
+  appVersion = '1.0.0',
+  exportedAt = new Date().toISOString(),
+}) {
   const folderList = Array.isArray(folders) ? folders : [];
   const tabList = Array.isArray(tabs) ? tabs : [];
+  const tagList = Array.isArray(tags) ? tags : [];
+  const smartList = Array.isArray(smartFolders) ? smartFolders : [];
 
   return {
     format: BACKUP_FORMAT,
@@ -54,14 +78,40 @@ export function buildBackup({ folders, tabs, appVersion = '1.0.0', exportedAt = 
       active: tabList.filter((entry) => !entry.deletedAt).length,
       trashed: tabList.filter((entry) => Boolean(entry.deletedAt)).length,
       folders: folderList.length,
+      tags: tagList.length,
+      smartFolders: smartList.length,
     },
+    // Appearance snapshot (optional): restored only by a "replace" import.
+    appearance: normalizeAppearance(appearance),
     folders: folderList.map((folder) => ({
       id: folder.id,
       key: folder.key,
       name: folder.name,
       type: folder.type === 'custom' ? 'custom' : 'site',
+      // Optional customization; null when absent so old readers see nothing new.
+      color: normalizeFolderColor(folder.color),
+      emoji: normalizeFolderEmoji(folder.emoji),
+      icon: normalizeFolderIcon(folder.icon),
+      // Hierarchy, ordering and pins (null/false = legacy defaults).
+      parentId: typeof folder.parentId === 'string' && folder.parentId ? folder.parentId : null,
+      sortOrder: typeof folder.sortOrder === 'number' ? folder.sortOrder : null,
+      pinned: folder.pinned === true,
+      pinnedOrder: typeof folder.pinnedOrder === 'number' ? folder.pinnedOrder : null,
       createdAt: folder.createdAt,
       updatedAt: folder.updatedAt,
+    })),
+    tags: tagList.map((tag) => ({
+      id: tag.id,
+      name: cleanText(tag.name, 40),
+      color: normalizeHexSafe(tag.color),
+      createdAt: safeTimestamp(tag.createdAt, Date.now()),
+    })),
+    smartFolders: smartList.map((def) => ({
+      id: typeof def.id === 'string' ? cleanText(def.id, 100) : '',
+      name: cleanText(def.name, 60),
+      match: def.match === 'any' ? 'any' : 'all',
+      conditions: Array.isArray(def.conditions) ? def.conditions : [],
+      createdAt: safeTimestamp(def.createdAt, Date.now()),
     })),
     tabs: tabList.map((entry) => ({
       id: entry.id,
@@ -73,10 +123,35 @@ export function buildBackup({ folders, tabs, appVersion = '1.0.0', exportedAt = 
       faviconUrl: entry.faviconUrl,
       note: entry.note,
       favorite: entry.favorite === true,
+      tags: Array.isArray(entry.tags) ? entry.tags.filter((id) => typeof id === 'string') : [],
+      sortOrder: typeof entry.sortOrder === 'number' ? entry.sortOrder : null,
+      readingStatus: READING_STATUSES.includes(entry.readingStatus) ? entry.readingStatus : 'unread',
+      readLater: entry.readLater === true,
+      lastOpenedAt: optionalTimestamp(entry.lastOpenedAt),
+      openedCount: Number.isInteger(entry.openedCount) && entry.openedCount >= 0 ? entry.openedCount : null,
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
       deletedAt: entry.deletedAt ?? null,
     })),
+  };
+}
+
+function normalizeHexSafe(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^#?[0-9a-fA-F]{6}$/.exec(value.trim());
+  if (!match) return null;
+  const text = value.trim().replace(/^#/, '').toLowerCase();
+  return `#${text}`;
+}
+
+function normalizeAppearance(value) {
+  if (!value || typeof value !== 'object') return null;
+  const theme = normalizeTheme(value.theme);
+  if (!theme) return null;
+  return {
+    theme,
+    accents: normalizeAccentMap(value.accents),
+    density: DENSITIES.includes(value.density) ? value.density : 'comfortable',
   };
 }
 
@@ -98,7 +173,8 @@ export function parseBackupText(text) {
 
 /**
  * Validate and normalise a parsed backup object.
- * @returns {{folders: Array, tabs: Array, meta: {schemaVersion: number, exportedAt: string|null}}}
+ * @returns {{folders: Array, tabs: Array, tags: Array, smartFolders: Array,
+ *   appearance: object|null, meta: {schemaVersion: number, exportedAt: string|null}}}
  */
 export function normalizeBackupData(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -133,10 +209,58 @@ export function normalizeBackupData(input) {
   if (rawFolders.length > MAX_IMPORT_FOLDERS) {
     throw new BackupError('TOO_MANY_FOLDERS', `The backup contains more than ${MAX_IMPORT_FOLDERS.toLocaleString()} folders.`);
   }
+  const rawTags = input.tags === undefined ? [] : input.tags;
+  if (!Array.isArray(rawTags)) {
+    throw new BackupError('INVALID_BACKUP', 'The backup tags field is not an array.');
+  }
+  if (rawTags.length > MAX_IMPORT_TAGS) {
+    throw new BackupError('TOO_MANY_TAGS', `The backup contains more than ${MAX_IMPORT_TAGS.toLocaleString()} tags.`);
+  }
+  const rawSmart = input.smartFolders === undefined ? [] : input.smartFolders;
+  if (!Array.isArray(rawSmart)) {
+    throw new BackupError('INVALID_BACKUP', 'The backup smartFolders field is not an array.');
+  }
+  if (rawSmart.length > MAX_IMPORT_SMART_FOLDERS) {
+    throw new BackupError(
+      'TOO_MANY_SMART_FOLDERS',
+      `The backup contains more than ${MAX_IMPORT_SMART_FOLDERS.toLocaleString()} smart folders.`,
+    );
+  }
 
   const now = Date.now();
+
+  // ---- tags (validated first so tab references can be resolved) ----------
+  const tags = [];
+  const tagIdMap = new Map(); // raw id -> normalized id
+  const tagIdsSeen = new Set();
+  const tagNamesSeen = new Set();
+  rawTags.forEach((raw, index) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new BackupError('INVALID_TAG', `Tag #${index + 1} is not an object.`, { index });
+    }
+    const normalized = normalizeTagName(raw.name);
+    if (!normalized.ok) {
+      // A single bad tag must not destroy the whole import; skip it.
+      return;
+    }
+    if (tagNamesSeen.has(normalized.nameLower)) return; // dedupe, first wins
+    let id = typeof raw.id === 'string' ? cleanText(raw.id, 200) : '';
+    if (!id || tagIdsSeen.has(id)) id = `imported-tag-${index}-${Math.random().toString(36).slice(2, 8)}`;
+    tagIdsSeen.add(id);
+    tagNamesSeen.add(normalized.nameLower);
+    if (typeof raw.id === 'string' && raw.id) tagIdMap.set(raw.id, id);
+    tags.push({
+      id,
+      name: normalized.name,
+      color: normalizeHexSafe(raw.color),
+      createdAt: safeTimestamp(raw.createdAt, now),
+    });
+  });
+
+  // ---- folders (with hierarchy) ------------------------------------------
   const folders = [];
   const seenFolderIds = new Set();
+  const rawIdToFinal = new Map();
 
   rawFolders.forEach((raw, index) => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -147,8 +271,10 @@ export function normalizeBackupData(input) {
       throw new BackupError('INVALID_FOLDER', `Folder #${index + 1} has no name.`, { index });
     }
     let id = typeof raw.id === 'string' ? cleanText(raw.id, 200) : '';
+    const originalId = id;
     if (!id || seenFolderIds.has(id)) id = `imported-folder-${index}-${Math.random().toString(36).slice(2, 8)}`;
     seenFolderIds.add(id);
+    if (originalId) rawIdToFinal.set(originalId, id);
 
     const rawKey = typeof raw.key === 'string' ? raw.key.toLowerCase().replace(/^\.+|\.+$/g, '') : '';
     const key = normalizeHostname(rawKey) || cleanText(rawKey, 253) || id;
@@ -159,11 +285,46 @@ export function normalizeBackupData(input) {
       key,
       name,
       type: raw.type === 'custom' ? 'custom' : 'site',
+      // Backward compatible: legacy backups have no color/emoji -> null.
+      color: normalizeFolderColor(raw.color),
+      emoji: normalizeFolderEmoji(raw.emoji),
+      icon: normalizeFolderIcon(raw.icon),
+      // Hierarchy (Task007): raw parent reference, resolved below.
+      parentId: typeof raw.parentId === 'string' && raw.parentId ? cleanText(raw.parentId, 200) : null,
+      sortOrder: typeof raw.sortOrder === 'number' ? raw.sortOrder : null,
+      pinned: raw.pinned === true,
+      pinnedOrder: typeof raw.pinnedOrder === 'number' ? raw.pinnedOrder : null,
       createdAt,
       updatedAt: safeTimestamp(raw.updatedAt, createdAt),
     });
   });
 
+  // Resolve parent references through the id remap, then break any cycle or
+  // dangling reference and enforce the depth cap (idempotent, non-destructive:
+  // invalid links become root rather than failing the import).
+  for (const folder of folders) {
+    if (!folder.parentId) continue;
+    const resolved = rawIdToFinal.get(folder.parentId) ?? (seenFolderIds.has(folder.parentId) ? folder.parentId : null);
+    folder.parentId = resolved && resolved !== folder.id ? resolved : null;
+  }
+  sanitizeHierarchy(folders);
+
+  // ---- smart folders (invalid definitions are skipped, not fatal) --------
+  const smartFolders = [];
+  rawSmart.forEach((raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const check = validateSmartDefinition({ name: raw.name, match: raw.match, conditions: raw.conditions });
+    if (!check.ok) return;
+    smartFolders.push({
+      id: typeof raw.id === 'string' && raw.id ? cleanText(raw.id, 100) : `smart-${Math.random().toString(36).slice(2, 8)}`,
+      name: check.definition.name,
+      match: check.definition.match,
+      conditions: check.definition.conditions,
+      createdAt: safeTimestamp(raw.createdAt, now),
+    });
+  });
+
+  // ---- tabs --------------------------------------------------------------
   const folderById = new Map(folders.map((folder) => [folder.id, folder]));
   const tabs = [];
   const seenTabIds = new Set();
@@ -200,6 +361,11 @@ export function normalizeBackupData(input) {
     if (!id || seenTabIds.has(id)) id = `imported-tab-${index}-${Math.random().toString(36).slice(2, 8)}`;
     seenTabIds.add(id);
 
+    // Tag associations: unknown/dangling ids are dropped, never fatal.
+    const entryTags = Array.isArray(raw.tags)
+      ? [...new Set(raw.tags.map((tagId) => (typeof tagId === 'string' ? tagIdMap.get(tagId) ?? tagId : null)).filter((tagId) => tagId && tags.some((tag) => tag.id === tagId)))]
+      : [];
+
     tabs.push({
       id,
       title,
@@ -211,6 +377,12 @@ export function normalizeBackupData(input) {
       faviconUrl: normalizeFavicon(raw.faviconUrl),
       note: cleanNote(raw.note),
       favorite: raw.favorite === true,
+      tags: entryTags,
+      sortOrder: typeof raw.sortOrder === 'number' ? raw.sortOrder : null,
+      readingStatus: READING_STATUSES.includes(raw.readingStatus) ? raw.readingStatus : 'unread',
+      readLater: raw.readLater === true,
+      lastOpenedAt: optionalTimestamp(raw.lastOpenedAt),
+      openedCount: Number.isInteger(raw.openedCount) && raw.openedCount >= 0 ? raw.openedCount : null,
       createdAt,
       updatedAt: safeTimestamp(raw.updatedAt, createdAt),
       deletedAt: optionalTimestamp(raw.deletedAt),
@@ -220,6 +392,9 @@ export function normalizeBackupData(input) {
   return {
     folders,
     tabs,
+    tags,
+    smartFolders,
+    appearance: normalizeAppearance(input.appearance),
     meta: {
       schemaVersion,
       exportedAt: typeof input.exportedAt === 'string' ? cleanText(input.exportedAt, 64) : null,
@@ -234,6 +409,8 @@ export function describeBackup(input) {
       ok: true,
       tabs: normalized.tabs.length,
       folders: normalized.folders.length,
+      tags: normalized.tags.length,
+      smartFolders: normalized.smartFolders.length,
       trashed: normalized.tabs.filter((entry) => Boolean(entry.deletedAt)).length,
       exportedAt: normalized.meta.exportedAt,
     };

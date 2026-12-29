@@ -963,3 +963,138 @@
     background: ButtonFace;
   }
 }
+
+/* =========================================================
+   PERSONALIZATION: folder customization + compact density
+   in the injected panel (Tasks 004–005).
+   ========================================================= */
+
+.ct-folder-tile {
+  --folder-accent: var(--ct-green);
+}
+
+.ct-folder-tile[style*='--folder-accent'] .ct-folder-tile-icon {
+  color: var(--folder-accent);
+}
+
+.ct-folder-tile[style*='--folder-accent'] .ct-folder-tile-count {
+  color: var(--folder-accent);
+}
+
+.ct-folder-emoji {
+  font-style: normal;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.ct-panel[data-density='compact'] .ct-item-main {
+  padding: 4px 4px 4px 2px;
+}
+
+.ct-panel[data-density='compact'] .ct-item-title {
+  font-size: 11px;
+}
+
+.ct-panel[data-density='compact'] .ct-folder-tile {
+  min-height: 50px;
+  gap: 1px;
+}
+
+.ct-panel[data-density='compact'] .ct-search {
+  padding-block: 5px;
+}
+
+/* --------------------------- organization: pinned chips + path (Tasks 007/011) */
+.ct-pinned {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ct-pinned[hidden] { display: none; }
+.ct-pinned-label {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: var(--ct-muted);
+}
+.ct-pin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 140px;
+  padding: 3px 7px;
+  font: inherit;
+  font-size: 10px;
+  color: var(--ct-text);
+  background: var(--ct-tile-bg);
+  border: 1px solid var(--ct-line);
+  border-left: 3px solid var(--folder-accent, var(--ct-green-2));
+  border-radius: 2px;
+  cursor: pointer;
+}
+.ct-pin-chip:hover { border-color: var(--ct-line-strong); }
+.ct-pin-chip:focus-visible { outline: 1px solid var(--ct-green); outline-offset: 1px; }
+.ct-pin-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ct-pin-chip-count { color: var(--ct-muted); }
+
+.ct-path {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  margin-bottom: 8px;
+  padding: 4px 6px;
+  background: var(--ct-inset-bg);
+  border: 1px solid var(--ct-line);
+  border-radius: 2px;
+}
+.ct-path[hidden] { display: none; }
+.ct-path-up {
+  background: none;
+  border: 1px solid var(--ct-line);
+  color: var(--ct-green);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  padding: 2px 7px;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.ct-path-up:hover { background: var(--ct-glow); }
+.ct-path-up:focus-visible { outline: 1px solid var(--ct-green); outline-offset: 1px; }
+.ct-path-crumb {
+  background: none;
+  border: none;
+  color: var(--ct-muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  padding: 1px 3px;
+  border-radius: 2px;
+}
+.ct-path-crumb:hover { color: var(--ct-green); text-decoration: underline; }
+.ct-path-sep { color: var(--ct-muted); opacity: 0.6; }
+.ct-path-current { color: var(--ct-text); }
+.ct-path-lib { margin-left: auto; font-size: 9px; }
+
+/* Reading status + Read Later markers (Task013) — glyph + label, never color alone. */
+.ct-status {
+  color: var(--ct-warn);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+.ct-status-completed { color: var(--ct-green); }
+.ct-later {
+  color: var(--ct-warn);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  border: 1px solid rgba(255, 209, 102, 0.4);
+  padding: 0 4px;
+  border-radius: 2px;
+}

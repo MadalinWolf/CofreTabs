@@ -1,0 +1,94 @@
+{
+  "shots": [
+    "library-v1.3.0.png",
+    "folders-nested-v1.3.0.png",
+    "search-filters-v1.3.0.png",
+    "bulk-selection-v1.3.0.png",
+    "smart-builder-v1.3.0.png",
+    "edit-dialog-v1.3.0.png",
+    "folder-icons-v1.3.0.png",
+    "undo-toast-v1.3.0.png",
+    "panel-drilldown-v1.3.0.png"
+  ],
+  "checks": {
+    "library": {
+      "theme": "dark",
+      "rows": 8,
+      "tagChips": 9,
+      "pills": 8,
+      "later": 2,
+      "version": "v1.3.0"
+    },
+    "folders": {
+      "theme": "light",
+      "crumbs": [
+        "FOLDERS",
+        "Development"
+      ],
+      "subfolders": [
+        "Godot",
+        "Python"
+      ],
+      "treeChildren": [
+        "Godot",
+        "Python"
+      ]
+    },
+    "search": {
+      "theme": "obsidian",
+      "green": "#64a9ff",
+      "query": "documentation",
+      "chips": [
+        "tag: documentation×"
+      ],
+      "rows": 1
+    },
+    "bulk": {
+      "theme": "blush",
+      "count": "3 selected",
+      "actions": 10,
+      "selected": 3
+    },
+    "smart": {
+      "theme": "porcelain",
+      "name": "Godot favorites",
+      "conditions": 2,
+      "fields": [
+        "tag",
+        "favorite"
+      ]
+    },
+    "edit": {
+      "theme": "lavender",
+      "chips": 1,
+      "suggestions": 4,
+      "status": "unread",
+      "readLater": false
+    },
+    "icons": {
+      "theme": "midnight",
+      "buttons": 20,
+      "pressed": "research",
+      "parentOptions": 15
+    },
+    "undo": {
+      "theme": "dark",
+      "green": "#ff7ab8",
+      "toast": "Moved to Trash. Nothing was permanently deleted — “Fetch API - MDN”.",
+      "action": "UNDO",
+      "cards": 7
+    },
+    "panel": {
+      "theme": "dark",
+      "path": "↑Development›GodotLIBRARY →",
+      "pinned": [
+        "Development0",
+        "Weekend Reads1"
+      ],
+      "items": 2,
+      "status": 1,
+      "later": 1
+    }
+  },
+  "consoleErrors": []
+}

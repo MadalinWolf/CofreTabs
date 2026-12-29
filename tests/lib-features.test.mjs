@@ -44,17 +44,20 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test('normalizeTheme accepts all four themes and rejects unknown values', () => {
+test('normalizeTheme accepts all seven themes and rejects unknown values', () => {
   assert.equal(normalizeTheme('dark'), 'dark');
   assert.equal(normalizeTheme('LIGHT'), 'light');
   assert.equal(normalizeTheme('  dark  '), 'dark');
   assert.equal(normalizeTheme('Blush'), 'blush');
   assert.equal(normalizeTheme(' OBSIDIAN '), 'obsidian');
+  assert.equal(normalizeTheme('Porcelain'), 'porcelain');
+  assert.equal(normalizeTheme('LAVENDER'), 'lavender');
+  assert.equal(normalizeTheme('midnight'), 'midnight');
   assert.equal(normalizeTheme('blue'), null);
   assert.equal(normalizeTheme(''), null);
   assert.equal(normalizeTheme(null), null);
   assert.equal(normalizeTheme(undefined), null);
-  assert.deepEqual(THEMES, ['dark', 'light', 'blush', 'obsidian']);
+  assert.deepEqual(THEMES, ['dark', 'light', 'blush', 'obsidian', 'porcelain', 'lavender', 'midnight']);
 });
 
 test('resolveTheme prefers an explicit choice over the system preference', () => {
@@ -62,6 +65,9 @@ test('resolveTheme prefers an explicit choice over the system preference', () =>
   assert.equal(resolveTheme('dark', true), 'dark');
   assert.equal(resolveTheme('blush', false), 'blush');
   assert.equal(resolveTheme('obsidian', true), 'obsidian');
+  assert.equal(resolveTheme('porcelain', false), 'porcelain');
+  assert.equal(resolveTheme('lavender', true), 'lavender');
+  assert.equal(resolveTheme('midnight', false), 'midnight');
   // No stored choice: fall back to the system preference, defaulting to dark.
   assert.equal(resolveTheme(null, true), 'light');
   assert.equal(resolveTheme(null, false), 'dark');

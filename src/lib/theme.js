@@ -1,14 +1,16 @@
 /**
  * Theme handling for CofreTabs.
  *
- * Dark and light retain the classic terminal look; Blush and Obsidian add
- * softer and monochrome alternatives. The choice is persisted in localStorage
- * for a flash-free library launch and mirrored to the vault meta store so the
- * injected panel can follow it.
+ * Dark and light retain the classic terminal look; Blush, Obsidian, Porcelain,
+ * Lavender and Midnight add soft, monochrome, minimalist, pastel and navy
+ * alternatives. The choice is persisted in localStorage for a flash-free
+ * library launch and mirrored to the vault meta store so the injected panel
+ * can follow it.
  */
 
 export const THEME_STORAGE_KEY = 'cofretabs.theme';
-export const THEMES = Object.freeze(['dark', 'light', 'blush', 'obsidian']);
+export const THEMES = Object.freeze(['dark', 'light', 'blush', 'obsidian', 'porcelain', 'lavender', 'midnight']);
+export const LIGHT_THEMES = Object.freeze(['light', 'blush', 'porcelain', 'lavender']);
 
 export function normalizeTheme(value) {
   const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -54,7 +56,7 @@ export function applyTheme(theme, root = globalThis.document?.documentElement) {
     root.setAttribute('data-theme', value);
     const document = root.ownerDocument ?? globalThis.document;
     const colorScheme = document?.querySelector?.('meta[name="color-scheme"]');
-    if (colorScheme) colorScheme.content = value === 'light' || value === 'blush' ? 'light' : 'dark';
+    if (colorScheme) colorScheme.content = LIGHT_THEMES.includes(value) ? 'light' : 'dark';
   }
   return value;
 }

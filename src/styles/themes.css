@@ -207,164 +207,164 @@
 
 /* ------------------------------------------ Shared library/panel corrections */
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .brand-logo {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .brand-logo {
   filter: none;
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .tab-monogram {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .tab-monogram {
   text-shadow: none;
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .btn-primary {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .btn-primary {
   color: var(--btn-primary-text);
   border-color: var(--btn-primary-bg);
   text-shadow: none;
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .btn-primary:hover:not(:disabled) {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .btn-primary:hover:not(:disabled) {
   color: var(--btn-primary-text);
   border-color: var(--btn-primary-hover-bg);
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .folder-card,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .dialog,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .empty,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .notice,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .toast,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .tab-favicon,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .folder-tag,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .move-select,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .theme-select,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .dialog-close,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .toast-action,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .readonly-url,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .import-preview {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .folder-card,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .dialog,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .empty,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .notice,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .toast,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .tab-favicon,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .folder-tag,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .move-select,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .theme-select,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .dialog-close,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .toast-action,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .readonly-url,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .import-preview {
   border-radius: var(--radius);
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .field input,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .field select,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .field textarea,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .field input[type='file']::file-selector-button {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .field input,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .field select,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .field textarea,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .field input[type='file']::file-selector-button {
   border-radius: calc(var(--radius) - 3px);
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .side-head h2::before,
-:root:is([data-theme='blush'], [data-theme='obsidian']) .kicker::before {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .side-head h2::before,
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .kicker::before {
   content: '— ';
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .nav-prompt {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .nav-prompt {
   font-size: 0;
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .nav-prompt::before {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .nav-prompt::before {
   content: '›';
   font-size: 13px;
 }
 
-:root:is([data-theme='blush'], [data-theme='obsidian']) .folder-mark > span:last-child {
+:root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .folder-mark > span:last-child {
   display: none;
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-header {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-header {
   background: var(--tint-faint);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-mark,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-title,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-monogram,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-line-success {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-mark,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-title,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-monogram,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-save-btn,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-line-success {
   filter: none;
   text-shadow: none;
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-close:hover {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-close:hover {
   background: var(--tint-hover);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-body {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-body {
   scrollbar-color: var(--scrollbar) transparent;
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-body::-webkit-scrollbar-thumb {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-body::-webkit-scrollbar-thumb {
   background: var(--scrollbar);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-save-btn {
   color: var(--btn-primary-text);
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-bg);
   border-radius: var(--radius);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn:hover:not(:disabled) {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-save-btn:hover:not(:disabled) {
   color: var(--btn-primary-text);
   background: var(--btn-primary-hover-bg);
   border-color: var(--btn-primary-hover-bg);
   box-shadow: 0 7px 20px var(--btn-primary-glow);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn.is-saved {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-save-btn.is-saved {
   color: var(--success);
   background: var(--tint-faint);
   border-color: var(--line-strong);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-btn.is-busy {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-save-btn.is-busy {
   color: var(--text);
   background: var(--warn-bg);
   border-color: var(--warn-border);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-save-cursor {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-save-cursor {
   display: none;
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-terminal {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-terminal {
   border-left-color: var(--line-strong);
   border-radius: calc(var(--radius) - 3px);
   scrollbar-color: var(--scrollbar) transparent;
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-line-success,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-tick {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-line-success,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-tick {
   color: var(--success);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-search {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-search {
   border-radius: var(--radius);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-search:focus-within {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-search:focus-within {
   box-shadow: 0 0 0 2px var(--tint-active);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-search-input::-webkit-search-cancel-button {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-search-input::-webkit-search-cancel-button {
   filter: none;
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-tile:hover,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-nav-btn:hover {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-folder-tile:hover,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-folder-nav-btn:hover {
   background: var(--tint-hover);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-item:hover {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-item:hover {
   background: var(--tint-faint);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-page-card,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-existing,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-favicon,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-close,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-tile,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-folder-nav-btn,
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-empty {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-page-card,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-existing,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-favicon,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-close,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-folder-tile,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-folder-nav-btn,
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-empty {
   border-radius: var(--radius);
 }
 
-.ct-panel:is([data-theme='blush'], [data-theme='obsidian']) .ct-label::before {
+.ct-panel:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .ct-label::before {
   content: '—';
 }
 
@@ -530,4 +530,436 @@
 
 .ct-panel[data-theme='obsidian'] .ct-folder-tile {
   border-radius: 8px;
+}
+
+/* ---------------------------------------------------------------- Porcelain */
+
+:root[data-theme='porcelain'],
+.ct-panel[data-theme='porcelain'] {
+  color-scheme: light;
+  --bg: #fafafa;
+  --bg-2: #f4f4f5;
+  --bg-3: #eeeeee;
+  --green: #2563eb;
+  --green-2: #1d4ed8;
+  --muted: #6e6e73;
+  --text: #242424;
+  --text-dim: #3f3f46;
+  --warn: #8a5a00;
+  --error: #b91c1c;
+  --error-text: #991b1b;
+  --fav: #2563eb;
+  --success: #15803d;
+  --line: rgba(36, 36, 36, 0.14);
+  --line-strong: rgba(36, 36, 36, 0.3);
+  --font: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --radius: 4px;
+  --shadow: 0 14px 40px rgba(36, 36, 36, 0.1);
+
+  --surface-body-a: #ffffff;
+  --surface-body-b: var(--bg);
+  --surface-body-c: #f4f4f5;
+  --glow-a: rgba(37, 99, 235, 0.08);
+  --glow-b: rgba(37, 99, 235, 0.05);
+  --scanline: transparent;
+  --selection-bg: rgba(37, 99, 235, 0.22);
+  --selection-text: #1e3a8a;
+  --scrollbar: rgba(36, 36, 36, 0.28);
+  --sidebar-bg: linear-gradient(180deg, #ffffff, #f4f4f5);
+  --topbar-bg: rgba(250, 250, 250, 0.94);
+  --inset-bg: #f4f4f5;
+  --input-bg: #ffffff;
+  --readonly-bg: rgba(36, 36, 36, 0.05);
+  --card-bg: linear-gradient(180deg, #ffffff, #f4f4f5);
+  --empty-bg: rgba(255, 255, 255, 0.6);
+  --dialog-bg: linear-gradient(180deg, #ffffff, #fafafa);
+  --dialog-backdrop: rgba(24, 24, 27, 0.35);
+  --toast-bg: #ffffff;
+  --preview-bg: rgba(37, 99, 235, 0.06);
+
+  --tint-hover: rgba(36, 36, 36, 0.05);
+  --tint-active: rgba(36, 36, 36, 0.09);
+  --tint-faint: rgba(36, 36, 36, 0.035);
+  --tint-row: rgba(36, 36, 36, 0.045);
+  --folder-tag-bg: rgba(37, 99, 235, 0.1);
+  --note-border: rgba(37, 99, 235, 0.35);
+  --btn-bg: #ffffff;
+  --btn-primary-bg: #1f2937;
+  --btn-primary-hover-bg: #111827;
+  --btn-primary-glow: rgba(31, 41, 55, 0.18);
+  --btn-primary-text: #ffffff;
+  --danger-bg: rgba(185, 28, 28, 0.06);
+  --danger-hover-bg: rgba(185, 28, 28, 0.12);
+  --danger-border: rgba(185, 28, 28, 0.4);
+  --danger-text-hover: #7f1d1d;
+  --error-bg: rgba(185, 28, 28, 0.07);
+  --warn-bg: rgba(138, 90, 0, 0.07);
+  --warn-border: rgba(138, 90, 0, 0.35);
+  --info-bg: rgba(37, 99, 235, 0.06);
+  --info-border: rgba(37, 99, 235, 0.3);
+
+  --ct-bg: var(--bg);
+  --ct-bg-2: var(--bg-2);
+  --ct-bg-3: var(--bg-3);
+  --ct-bg-deep: #ffffff;
+  --ct-bg-edge: #f4f4f5;
+  --ct-glow: var(--glow-a);
+  --ct-scanline: transparent;
+  --ct-card-bg: rgba(255, 255, 255, 0.97);
+  --ct-card-bg-2: rgba(244, 244, 245, 0.97);
+  --ct-tile-bg: rgba(255, 255, 255, 0.95);
+  --ct-tile-bg-soft: rgba(255, 255, 255, 0.6);
+  --ct-footer-bg: rgba(244, 244, 245, 0.92);
+  --ct-inset-bg: var(--inset-bg);
+  --ct-terminal-bg: rgba(250, 250, 250, 0.92);
+  --ct-fav: var(--fav);
+  --ct-shadow: -24px 0 60px rgba(36, 36, 36, 0.14);
+  --ct-green: var(--green);
+  --ct-green-2: var(--green-2);
+  --ct-muted: var(--muted);
+  --ct-text: var(--text);
+  --ct-warn: var(--warn);
+  --ct-error: var(--error);
+  --ct-line: var(--line);
+  --ct-line-strong: var(--line-strong);
+  --ct-font: var(--font);
+
+  --logo-background: #eeeeee;
+  --logo-border: #d4d4d4;
+  --logo-surface: #ffffff;
+  --logo-inset: #f4f4f5;
+  --logo-accent: #1f2937;
+  --logo-accent-2: #6b7280;
+}
+
+/* ------------------------------------------------------------ Lavender Dream */
+
+:root[data-theme='lavender'],
+.ct-panel[data-theme='lavender'] {
+  color-scheme: light;
+  --bg: #f3efff;
+  --bg-2: #ece5fd;
+  --bg-3: #e5dcfa;
+  --green: #7048b6;
+  --green-2: #8863c7;
+  --muted: #6d5b99;
+  --text: #4a376c;
+  --text-dim: #5a4780;
+  --warn: #8a5f00;
+  --error: #b0255e;
+  --error-text: #991b50;
+  --fav: #8863c7;
+  --success: #2f7654;
+  --line: rgba(112, 72, 182, 0.22);
+  --line-strong: rgba(112, 72, 182, 0.44);
+  --font: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  --radius: 14px;
+  --shadow: 0 18px 45px rgba(84, 56, 140, 0.16);
+
+  --surface-body-a: #f8f5ff;
+  --surface-body-b: var(--bg);
+  --surface-body-c: #ece5fd;
+  --glow-a: rgba(136, 99, 199, 0.1);
+  --glow-b: rgba(196, 175, 233, 0.25);
+  --scanline: transparent;
+  --selection-bg: rgba(136, 99, 199, 0.28);
+  --selection-text: #38265c;
+  --scrollbar: rgba(112, 72, 182, 0.32);
+  --sidebar-bg: linear-gradient(180deg, #f7f3ff, #ece5fd);
+  --topbar-bg: rgba(243, 239, 255, 0.94);
+  --inset-bg: #f6f2ff;
+  --input-bg: #fdfcff;
+  --readonly-bg: rgba(112, 72, 182, 0.07);
+  --card-bg: linear-gradient(180deg, #faf8ff, #ece5fd);
+  --empty-bg: rgba(255, 255, 255, 0.55);
+  --dialog-bg: linear-gradient(180deg, #fdfcff, #f3efff);
+  --dialog-backdrop: rgba(56, 38, 92, 0.35);
+  --toast-bg: #faf8ff;
+  --preview-bg: rgba(136, 99, 199, 0.08);
+
+  --tint-hover: rgba(112, 72, 182, 0.09);
+  --tint-active: rgba(112, 72, 182, 0.15);
+  --tint-faint: rgba(112, 72, 182, 0.055);
+  --tint-row: rgba(112, 72, 182, 0.1);
+  --folder-tag-bg: rgba(196, 175, 233, 0.35);
+  --note-border: rgba(112, 72, 182, 0.38);
+  --btn-bg: rgba(255, 255, 255, 0.75);
+  --btn-primary-bg: #7048b6;
+  --btn-primary-hover-bg: #5f3aa4;
+  --btn-primary-glow: rgba(112, 72, 182, 0.22);
+  --btn-primary-text: #ffffff;
+  --danger-bg: rgba(176, 37, 94, 0.06);
+  --danger-hover-bg: rgba(176, 37, 94, 0.12);
+  --danger-border: rgba(176, 37, 94, 0.4);
+  --danger-text-hover: #8d1a4a;
+  --error-bg: rgba(176, 37, 94, 0.08);
+  --warn-bg: rgba(138, 95, 0, 0.07);
+  --warn-border: rgba(138, 95, 0, 0.35);
+  --info-bg: rgba(136, 99, 199, 0.08);
+  --info-border: rgba(112, 72, 182, 0.34);
+
+  --ct-bg: var(--bg);
+  --ct-bg-2: var(--bg-2);
+  --ct-bg-3: var(--bg-3);
+  --ct-bg-deep: #f8f5ff;
+  --ct-bg-edge: #ece5fd;
+  --ct-glow: var(--glow-a);
+  --ct-scanline: transparent;
+  --ct-card-bg: rgba(250, 248, 255, 0.96);
+  --ct-card-bg-2: rgba(236, 229, 253, 0.96);
+  --ct-tile-bg: rgba(250, 248, 255, 0.94);
+  --ct-tile-bg-soft: rgba(250, 248, 255, 0.58);
+  --ct-footer-bg: rgba(236, 229, 253, 0.92);
+  --ct-inset-bg: var(--inset-bg);
+  --ct-terminal-bg: rgba(248, 245, 255, 0.9);
+  --ct-fav: var(--fav);
+  --ct-shadow: -24px 0 60px rgba(84, 56, 140, 0.2);
+  --ct-green: var(--green);
+  --ct-green-2: var(--green-2);
+  --ct-muted: var(--muted);
+  --ct-text: var(--text);
+  --ct-warn: var(--warn);
+  --ct-error: var(--error);
+  --ct-line: var(--line);
+  --ct-line-strong: var(--line-strong);
+  --ct-font: var(--font);
+
+  --logo-background: #e5dcfa;
+  --logo-border: #c4afe9;
+  --logo-surface: #fbf9ff;
+  --logo-inset: #ece5fd;
+  --logo-accent: #7048b6;
+  --logo-accent-2: #8863c7;
+}
+
+/* ------------------------------------------------------------------ Midnight */
+
+:root[data-theme='midnight'],
+.ct-panel[data-theme='midnight'] {
+  color-scheme: dark;
+  --bg: #0c1426;
+  --bg-2: #17243c;
+  --bg-3: #263b59;
+  --green: #64a9ff;
+  --green-2: #8fc0ff;
+  --muted: #93a7c8;
+  --text: #e1ebff;
+  --text-dim: #c3d3f2;
+  --warn: #ffc46b;
+  --error: #ff9ba6;
+  --error-text: #ffc7ce;
+  --fav: #8fc0ff;
+  --success: #5fd6a0;
+  --line: rgba(100, 169, 255, 0.2);
+  --line-strong: rgba(100, 169, 255, 0.42);
+  --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --radius: 8px;
+  --shadow: 0 20px 55px rgba(2, 6, 18, 0.65);
+
+  --surface-body-a: #101a30;
+  --surface-body-b: var(--bg);
+  --surface-body-c: #0a1120;
+  --glow-a: rgba(100, 169, 255, 0.08);
+  --glow-b: rgba(100, 169, 255, 0.05);
+  --scanline: transparent;
+  --selection-bg: rgba(100, 169, 255, 0.3);
+  --selection-text: #061024;
+  --scrollbar: rgba(147, 167, 200, 0.35);
+  --sidebar-bg: linear-gradient(180deg, #12203a, #0d1730);
+  --topbar-bg: rgba(12, 20, 38, 0.94);
+  --inset-bg: #0a1120;
+  --input-bg: #131f38;
+  --readonly-bg: rgba(100, 169, 255, 0.06);
+  --card-bg: linear-gradient(180deg, #1a2946, #131f38);
+  --empty-bg: rgba(100, 169, 255, 0.04);
+  --dialog-bg: linear-gradient(180deg, #17243c, #0f1a30);
+  --dialog-backdrop: rgba(2, 6, 18, 0.75);
+  --toast-bg: #1a2946;
+  --preview-bg: rgba(100, 169, 255, 0.07);
+
+  --tint-hover: rgba(100, 169, 255, 0.08);
+  --tint-active: rgba(100, 169, 255, 0.14);
+  --tint-faint: rgba(100, 169, 255, 0.05);
+  --tint-row: rgba(100, 169, 255, 0.07);
+  --folder-tag-bg: rgba(100, 169, 255, 0.12);
+  --note-border: rgba(100, 169, 255, 0.35);
+  --btn-bg: #17243c;
+  --btn-primary-bg: #64a9ff;
+  --btn-primary-hover-bg: #8fc0ff;
+  --btn-primary-glow: rgba(100, 169, 255, 0.25);
+  --btn-primary-text: #0c1426;
+  --danger-bg: rgba(255, 155, 166, 0.08);
+  --danger-hover-bg: rgba(255, 155, 166, 0.14);
+  --danger-border: rgba(255, 155, 166, 0.4);
+  --danger-text-hover: #ffc7ce;
+  --error-bg: rgba(255, 155, 166, 0.1);
+  --warn-bg: rgba(255, 196, 107, 0.08);
+  --warn-border: rgba(255, 196, 107, 0.35);
+  --info-bg: rgba(100, 169, 255, 0.08);
+  --info-border: rgba(100, 169, 255, 0.3);
+
+  --ct-bg: var(--bg);
+  --ct-bg-2: var(--bg-2);
+  --ct-bg-3: var(--bg-3);
+  --ct-bg-deep: #0a1120;
+  --ct-bg-edge: #070d1c;
+  --ct-glow: var(--glow-a);
+  --ct-scanline: transparent;
+  --ct-card-bg: rgba(23, 36, 60, 0.98);
+  --ct-card-bg-2: rgba(16, 26, 48, 0.98);
+  --ct-tile-bg: #17243c;
+  --ct-tile-bg-soft: rgba(100, 169, 255, 0.05);
+  --ct-footer-bg: rgba(10, 17, 32, 0.96);
+  --ct-inset-bg: var(--inset-bg);
+  --ct-terminal-bg: rgba(10, 17, 32, 0.92);
+  --ct-fav: var(--fav);
+  --ct-shadow: -28px 0 70px rgba(2, 6, 18, 0.6);
+  --ct-green: var(--green);
+  --ct-green-2: var(--green-2);
+  --ct-muted: var(--muted);
+  --ct-text: var(--text);
+  --ct-warn: var(--warn);
+  --ct-error: var(--error);
+  --ct-line: var(--line);
+  --ct-line-strong: var(--line-strong);
+  --ct-font: var(--font);
+
+  --logo-background: #17243c;
+  --logo-border: #2f4668;
+  --logo-surface: #263b59;
+  --logo-inset: #0c1426;
+  --logo-accent: #64a9ff;
+  --logo-accent-2: #93a7c8;
+}
+
+/* --------------------------------------------------- Porcelain personality */
+
+:root[data-theme='porcelain'] .sidebar {
+  box-shadow: 8px 0 28px rgba(36, 36, 36, 0.06);
+}
+
+:root[data-theme='porcelain'] .tab-list {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+:root[data-theme='porcelain'] .folder-card {
+  box-shadow: 0 1px 3px rgba(36, 36, 36, 0.06);
+}
+
+:root[data-theme='porcelain'] .folder-card:hover {
+  box-shadow: 0 8px 22px rgba(36, 36, 36, 0.09);
+}
+
+:root[data-theme='porcelain'] .empty {
+  border-radius: 6px;
+}
+
+.ct-panel[data-theme='porcelain'] .ct-folder-tile {
+  border-radius: 4px;
+}
+
+.ct-panel[data-theme='porcelain'] .ct-title,
+.ct-panel[data-theme='porcelain'] .ct-save-btn {
+  letter-spacing: 0.04em;
+}
+
+/* ------------------------------------------------ Lavender Dream personality */
+
+:root[data-theme='lavender'] .sidebar {
+  box-shadow: 12px 0 36px rgba(84, 56, 140, 0.1);
+}
+
+:root[data-theme='lavender'] .side-head h2::before,
+:root[data-theme='lavender'] .kicker::before {
+  content: '✦ ';
+}
+
+:root[data-theme='lavender'] .nav-item,
+:root[data-theme='lavender'] .folder-link,
+:root[data-theme='lavender'] .side-new-folder {
+  border-radius: 10px;
+}
+
+:root[data-theme='lavender'] .tab-list {
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+:root[data-theme='lavender'] .folder-card {
+  box-shadow: 0 6px 18px rgba(84, 56, 140, 0.08);
+}
+
+:root[data-theme='lavender'] .folder-card:hover {
+  box-shadow: 0 10px 24px rgba(84, 56, 140, 0.14);
+}
+
+:root[data-theme='lavender'] .empty {
+  border-radius: 18px;
+}
+
+:root[data-theme='lavender'] .empty-mark {
+  font-size: 0;
+}
+
+:root[data-theme='lavender'] .empty-mark::before {
+  content: '✦  ✧  ✦';
+  font-size: 20px;
+  letter-spacing: 0.14em;
+  color: var(--green-2);
+}
+
+.ct-panel[data-theme='lavender'] .ct-title::after {
+  content: ' ✦';
+  color: var(--ct-green-2);
+}
+
+.ct-panel[data-theme='lavender'] .ct-folder-tile {
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(84, 56, 140, 0.08);
+}
+
+.ct-panel[data-theme='lavender'] .ct-folder-tile:hover {
+  box-shadow: 0 6px 16px rgba(84, 56, 140, 0.14);
+}
+
+/* -------------------------------------------------- Midnight personality */
+
+:root[data-theme='midnight'] .sidebar {
+  box-shadow: 12px 0 40px rgba(2, 6, 18, 0.4);
+}
+
+:root[data-theme='midnight'] .brand-name,
+:root[data-theme='midnight'] .view-title,
+:root[data-theme='midnight'] .dialog-head h2 {
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='midnight'] .tab-list {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+:root[data-theme='midnight'] .nav-item[aria-current='page'] {
+  box-shadow: inset 2px 0 0 var(--green);
+}
+
+:root[data-theme='midnight'] .folder-card:hover {
+  box-shadow: 0 8px 24px rgba(2, 6, 18, 0.35);
+}
+
+.ct-panel[data-theme='midnight'] .ct-title,
+.ct-panel[data-theme='midnight'] .ct-save-btn {
+  letter-spacing: 0.06em;
+}
+
+.ct-panel[data-theme='midnight'] .ct-folder-tile {
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(2, 6, 18, 0.35);
+}
+
+.ct-panel[data-theme='midnight'] .ct-folder-tile:hover {
+  box-shadow: 0 6px 18px rgba(2, 6, 18, 0.45);
 }

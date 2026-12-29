@@ -1,0 +1,50 @@
+{
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+  "themes": {
+    "porcelain": {
+      "root": "porcelain",
+      "stored": "porcelain",
+      "meta": "porcelain",
+      "colorScheme": "light",
+      "accent": "#2563eb",
+      "panel": {
+        "present": true,
+        "rootTheme": "porcelain",
+        "tileBg": "rgba(255, 255, 255, 0.95)",
+        "tileOpacity": "1",
+        "saveBg": "rgb(31, 41, 55)",
+        "saveColor": "rgb(255, 255, 255)"
+      }
+    },
+    "lavender": {
+      "root": "lavender",
+      "stored": "lavender",
+      "meta": "lavender",
+      "colorScheme": "light",
+      "accent": "#7048b6",
+      "panel": {
+        "present": true,
+        "rootTheme": "lavender",
+        "tileBg": "rgba(250, 248, 255, 0.94)",
+        "tileOpacity": "1",
+        "saveBg": "rgb(112, 72, 182)",
+        "saveColor": "rgb(255, 255, 255)"
+      }
+    },
+    "midnight": {
+      "root": "midnight",
+      "stored": "midnight",
+      "meta": "midnight",
+      "colorScheme": "dark",
+      "accent": "#64a9ff",
+      "panel": {
+        "present": true,
+        "rootTheme": "midnight",
+        "tileBg": "rgb(23, 36, 60)",
+        "tileOpacity": "1",
+        "saveBg": "rgb(100, 169, 255)",
+        "saveColor": "rgb(12, 20, 38)"
+      }
+    }
+  }
+}

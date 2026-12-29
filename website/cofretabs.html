@@ -51,14 +51,14 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="prompt" aria-hidden="true">madalinwolf@studio:~$ <span class="cursor">_</span></p>
-          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V1.2.0</p>
+          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V1.3.0</p>
           <h1>Your tabs.<br>Your vault.<br><span class="accent">Your device.</span></h1>
           <p class="lede">CofreTabs turns the tab you are reading into a permanent, searchable entry in a private vault. No account. No sync. No cloud. Just the pages you chose to keep, on the machine you chose to keep them on.</p>
           <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">Download v1.2.0</a>
+            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0" rel="noopener">Download v1.3.0</a>
             <a class="button" href="#install">Install from source</a>
           </div>
-          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v1.2.0 published on GitHub Releases. Not on the Chrome Web Store.</p>
+          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v1.3.0 published on GitHub Releases. Not on the Chrome Web Store.</p>
         </div>
 
         <div class="terminal-card" aria-label="CofreTabs panel preview">
@@ -141,10 +141,14 @@
       <div class="wrap">
         <p class="section-kicker">// REAL UI — DEMO DATA</p>
         <h2 id="shot-title">The library, as it ships.</h2>
-        <p class="section-lede">Search, folders, notes and Trash in one local database. This capture comes from the actual extension build, populated with demo entries.</p>
+        <p class="section-lede">Search, folders, notes and Trash in one local database. These captures come from the actual extension build, populated with demo entries.</p>
         <figure class="shot-frame">
-          <img src="assets/screenshot-library.png" width="1440" height="1000" loading="lazy" alt="CofreTabs library interface showing a searchable list of seven demo saved tabs, six website folders and local-only status.">
+          <img src="assets/screenshot-library.png" width="1440" height="1000" loading="lazy" alt="CofreTabs library in the dark theme: saved pages with tag chips, reading-status pills and Read Later flags, plus sidebar sections for pinned folders, tags and smart folders.">
           <figcaption><span class="dim">$</span> cofretabs --library <span class="dim">// demo data, no personal browsing history</span></figcaption>
+        </figure>
+        <figure class="shot-frame">
+          <img src="assets/screenshot-folders.png" width="1440" height="1000" loading="lazy" alt="CofreTabs folders view in the light theme: an expandable sidebar tree with nested subfolders, breadcrumbs and per-folder pin, rename and delete controls.">
+          <figcaption><span class="dim">$</span> cofretabs --folders <span class="dim">// nested folders, breadcrumbs, manual ordering</span></figcaption>
         </figure>
       </div>
     </section>
@@ -205,13 +209,13 @@
           <h2>Load it yourself.</h2>
           <p class="section-lede">There is no store listing yet. The install path today is an unpacked build — either grab the zip from the GitHub Release or build from source.</p>
           <ol class="install-steps">
-            <li>Download <code>CofreTabs-v1.2.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
+            <li>Download <code>CofreTabs-v1.3.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0" rel="noopener">v1.3.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
             <li>Open <code>chrome://extensions</code>.</li>
             <li>Enable <strong>Developer mode</strong>.</li>
-            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v1.2.0/</code> folder (or <code>dist/</code> from a source build).</li>
+            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v1.3.0/</code> folder (or <code>dist/</code> from a source build).</li>
           </ol>
           <p class="faint">Chrome 102+, Edge, Brave, Vivaldi or Opera. Only http(s) pages can be saved.</p>
-          <p class="faint">Older builds stay available: <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0" rel="noopener">v1.0.0</a></p>
+          <p class="faint">Older builds stay available: <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0" rel="noopener">v1.0.0</a></p>
         </div>
         <div class="code-card">
           <div class="code-card-head">terminal // building from source</div>
@@ -219,7 +223,7 @@
 <span class="dim">$</span> cd CofreTabs
 <span class="dim">$</span> npm install
 <span class="dim">$</span> npm run build
-<span class="accent">Built CofreTabs v1.2.0 → dist/</span></code></pre>
+<span class="accent">Built CofreTabs v1.3.0 → dist/</span></code></pre>
         </div>
       </div>
     </section>
@@ -227,12 +231,12 @@
     <section class="section status-section">
       <div class="wrap">
         <p class="section-kicker">// 05 — RELEASE STATUS</p>
-        <h2>v1.2.0 is live on GitHub.</h2>
-        <p class="section-lede">CofreTabs v1.2.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and this page is live at madwolfstudios.com/cofretabs.</p>
+        <h2>v1.3.0 is live on GitHub.</h2>
+        <p class="section-lede">CofreTabs v1.3.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and this page is live at madwolfstudios.com/cofretabs.</p>
         <dl class="status-table">
-          <div><dt>Source + tests</dt><dd class="ok">110/110 passing</dd></div>
-          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0 published</a></dd></div>
-          <div><dt>Package</dt><dd class="ok">CofreTabs-v1.2.0.zip (sha256 recorded)</dd></div>
+          <div><dt>Source + tests</dt><dd class="ok">178/178 passing</dd></div>
+          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0" rel="noopener">v1.3.0 published</a></dd></div>
+          <div><dt>Package</dt><dd class="ok">CofreTabs-v1.3.0.zip (sha256 recorded)</dd></div>
           <div><dt>Chrome Web Store</dt><dd class="warn">Not submitted</dd></div>
           <div><dt>Website</dt><dd class="ok"><a href="https://madwolfstudios.com/cofretabs" rel="noopener">madwolfstudios.com/cofretabs</a></dd></div>
           <div><dt>Donation link</dt><dd class="ok"><a href="https://github.com/sponsors/MadalinWolf" rel="noopener">GitHub Sponsors — pay what you want</a></dd></div>

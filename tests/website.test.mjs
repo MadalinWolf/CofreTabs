@@ -33,11 +33,12 @@ test('the website theme selector sits beside the primary navigation', () => {
 
 test('website pages keep current and previous release downloads active', () => {
   for (const html of [page, index]) {
+    assert.match(html, /releases\/tag\/v1\.3\.0/);
     assert.match(html, /releases\/tag\/v1\.2\.0/);
     assert.match(html, /releases\/tag\/v1\.1\.0/);
     assert.match(html, /releases\/tag\/v1\.0\.0/);
   }
-  assert.match(page, /CofreTabs-v1\.2\.0\.zip/);
+  assert.match(page, /CofreTabs-v1\.3\.0\.zip/);
 });
 
 test('website files contain no remote scripts, fonts or analytics', () => {

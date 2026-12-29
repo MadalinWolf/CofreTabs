@@ -1,31 +1,80 @@
-# Backup format (schema v1)
+# Backup format (schema v2)
 
 CofreTabs exports plain UTF-8 JSON. The file is created locally by the library
 page and downloaded through the browser; nothing is uploaded.
 
+**Schema history:** v1 was the original flat format (tabs + folders with
+color/emoji). **v2** (Organization Update) adds folder hierarchy/order/pins/
+icons, tags and their associations, reading metadata, smart-folder definitions
+and an optional appearance snapshot. v1 files import unchanged — every new
+field has a safe default — and files with a schema newer than the running
+build are rejected with `INCOMPATIBLE_SCHEMA` instead of being partially
+loaded.
+
 ```json
 {
   "format": "cofretabs-backup",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "app": {
     "name": "CofreTabs",
-    "version": "1.0.0",
+    "version": "1.3.0",
     "studio": "MadalinWolf"
   },
-  "exportedAt": "2026-10-23T12:00:00.000Z",
+  "exportedAt": "2026-12-29T12:00:00.000Z",
   "counts": {
     "tabs": 2,
     "active": 1,
     "trashed": 1,
-    "folders": 1
+    "folders": 1,
+    "tags": 1,
+    "smartFolders": 1
   },
+  "appearance": { "theme": "dark", "accents": {}, "density": "comfortable" },
   "folders": [
     {
       "id": "folder_example",
       "key": "github.com",
       "name": "GitHub",
+      "type": "site",
+      "color": null,
+      "emoji": null,
+      "icon": null,
+      "parentId": null,
+      "sortOrder": null,
+      "pinned": false,
+      "pinnedOrder": null,
       "createdAt": 1761000000000,
       "updatedAt": 1761000000000
+    },
+    {
+      "id": "folder_example_sub",
+      "key": "guides.example.com",
+      "name": "Guides",
+      "type": "custom",
+      "color": "#3366ff",
+      "emoji": null,
+      "icon": "documents",
+      "parentId": "folder_example",
+      "sortOrder": 0,
+      "pinned": true,
+      "pinnedOrder": 0,
+      "createdAt": 1761000000000,
+      "updatedAt": 1761000000000
+    }
+  ],
+  "tags": [
+    { "id": "tag_example", "name": "documentation", "color": null, "createdAt": 1761000000000 }
+  ],
+  "smartFolders": [
+    {
+      "id": "smart_example",
+      "name": "Python favorites",
+      "match": "all",
+      "conditions": [
+        { "field": "tag", "operator": "has", "value": "python" },
+        { "field": "favorite", "operator": "is", "value": true }
+      ],
+      "createdAt": 1761000000000
     }
   ],
   "tabs": [
@@ -38,6 +87,13 @@ page and downloaded through the browser; nothing is uploaded.
       "folderName": "GitHub",
       "faviconUrl": "",
       "note": "",
+      "favorite": true,
+      "tags": ["tag_example"],
+      "sortOrder": null,
+      "readingStatus": "unread",
+      "readLater": false,
+      "lastOpenedAt": null,
+      "openedCount": null,
       "createdAt": 1761000000000,
       "updatedAt": 1761000000000,
       "deletedAt": null
@@ -51,12 +107,15 @@ page and downloaded through the browser; nothing is uploaded.
 | Field | Required | Notes |
 | --- | --- | --- |
 | `format` | Recommended | If present, must be exactly `cofretabs-backup`. A missing value is tolerated for hand-written files. |
-| `schemaVersion` | **Yes** | Positive integer. v1 is the only supported version. Newer versions are rejected with an upgrade message. |
+| `schemaVersion` | **Yes** | Positive integer. Supported: **1 and 2** (v1 imports with defaults for the new fields). Versions greater than 2 are rejected with `INCOMPATIBLE_SCHEMA`. |
 | `app` | No | Informational only; ignored on import. |
 | `exportedAt` | No | Informational ISO string; stored in import metadata only. |
 | `counts` | No | Informational; recomputed on import. |
 | `folders` | No | Array, defaults to `[]`. Maximum 10,000. |
 | `tabs` | **Yes** | Array. Maximum 100,000. |
+| `tags` | No | Array, defaults to `[]`. Maximum 5,000. |
+| `smartFolders` | No | Array of definitions, defaults to `[]`. Maximum 500. |
+| `appearance` | No | `{ theme, accents, density }`. Restored **only** by a `replace` import; ignored on merge. |
 
 The whole file is limited to 80 MiB of text.
 
@@ -67,11 +126,43 @@ The whole file is limited to 80 MiB of text.
 | `id` | No | Sanitized. Missing/duplicate ids are regenerated. Mapped to a local id on import. |
 | `key` | No | Normalized hostname / grouping key. Falls back to `id` when absent. |
 | `name` | **Yes** | Sanitized plain text, max 80 chars. Blank names are rejected. |
+| `type` | No | `site` (default) or `custom`. |
+| `color` / `emoji` / `icon` | No | Sanitized; `icon` must be a whitelisted id or becomes `null`. |
+| `parentId` | No | Raw reference to another folder in the file. Remapped on import; dangling parents, self-parents, cycles and over-deep chains are repaired to the nearest valid ancestor (root) — never fatal. |
+| `sortOrder` | No | Manual sibling order; `null` = natural order. |
+| `pinned` / `pinnedOrder` | No | Pinned-folder reference state and manual pin order. |
 | `createdAt` | No | Epoch ms; invalid values fall back to import time. |
 | `updatedAt` | No | Epoch ms; falls back to `createdAt`. |
 
 If a folder with the same `key` already exists in merge mode, the imported tabs
-are attached to the existing folder. Duplicate display names are disambiguated.
+are attached to the existing folder and **its** hierarchy wins (imported
+parent links are only applied to newly created folders). Duplicate display
+names are disambiguated.
+
+## Tag fields (v2)
+
+| Field | Required | Behaviour |
+| --- | --- | --- |
+| `id` | No | Remapped on import; duplicate/missing ids are regenerated. |
+| `name` | **Yes** | Normalized (trimmed, whitespace-collapsed, markup stripped, max 40 chars). Blank tags are skipped, duplicates are merged case-insensitively (first wins). |
+| `color` | No | Optional `#rrggbb`. |
+| `createdAt` | No | Epoch ms; falls back to import time. |
+
+Tab `tags` arrays reference tag ids; unknown ids are dropped from the
+association (never fatal, never affects the tab itself).
+
+## Smart folder fields (v2)
+
+| Field | Required | Behaviour |
+| --- | --- | --- |
+| `id` | No | Used to dedupe on merge; regenerated when missing/duplicated. |
+| `name` | **Yes** | Max 60 chars. |
+| `match` | No | `all` (default) or `any`. |
+| `conditions` | **Yes** | Array of `{ field, operator, value }`, max 8. Validated against the structured rule schema — **invalid definitions are skipped**, never executed. |
+| `createdAt` | No | Epoch ms; falls back to import time. |
+
+On **merge**, only definitions whose ids are not already stored are appended;
+on **replace**, the stored list is replaced by the file's list.
 
 ## Tab fields
 
@@ -85,6 +176,13 @@ are attached to the existing folder. Duplicate display names are disambiguated.
 | `folderName` | No | Used when no folder is mapped, otherwise the folder is created or looked up by domain. |
 | `faviconUrl` | No | Only inline `data:image/*` values survive; everything else becomes `""`. |
 | `note` | No | Sanitized plain text, max 4,000 chars. |
+| `favorite` | No | `true` only when exactly `true`. |
+| `tags` | No | Array of tag ids; unknown ids dropped. |
+| `sortOrder` | No | Manual order index; `null` = natural. |
+| `readingStatus` | No | `unread` / `in_progress` / `completed`; anything else becomes `unread`. |
+| `readLater` | No | `true` only when exactly `true`. |
+| `lastOpenedAt` | No | Epoch ms or `null` (unknown). |
+| `openedCount` | No | Non-negative integer or `null` (unknown history — never treated as "never opened"). |
 | `createdAt` / `updatedAt` | No | Epoch ms; invalid values fall back to import time. |
 | `deletedAt` | No | `null`/missing = active. Valid epoch ms = Trash. |
 
@@ -92,11 +190,17 @@ are attached to the existing folder. Duplicate display names are disambiguated.
 
 - Invalid JSON, a non-object root, a missing `tabs` array or a non-array
   `folders` field rejects the import.
-- `schemaVersion` must be an integer ≥ 1. A version greater than 1 is rejected
-  with `INCOMPATIBLE_SCHEMA`.
+- `schemaVersion` must be an integer ≥ 1. A version greater than
+  **`BACKUP_SCHEMA_VERSION` (currently 2)** is rejected with
+  `INCOMPATIBLE_SCHEMA` and a clear upgrade message; version 1 files import
+  with defaults for every new field.
 - A single invalid tab URL rejects the entire file (`INVALID_TAB_URL`). There is
   no partial import.
-- Over-limit tab/folder counts or file size are rejected before writing.
+- Over-limit tab/folder/tag/smart-folder counts or file size are rejected before writing.
+- Repairs (invalid hierarchy references, unknown tag ids, malformed smart
+  rules) are applied per-record and never abort an otherwise-valid import;
+  records that cannot be repaired are skipped individually or normalized to
+  safe defaults.
 - Validation runs before the IndexedDB write transaction; a rejected file
   changes nothing.
 
@@ -129,9 +233,12 @@ it by its URL's registrable domain.
 
 ## Compatibility policy
 
-- Additive fields may be added within schema v1; importers ignore unknown fields.
-- Breaking shape changes require schema v2 and a migration path. v1 importers
-  must refuse newer versions rather than guess.
+- Additive fields may be added within a schema version; importers ignore
+  unknown fields and default missing ones.
+- Breaking shape changes require a new schema version and a migration path.
+  Older importers must refuse newer versions (`INCOMPATIBLE_SCHEMA`) rather
+  than guess or silently drop data; newer importers keep accepting older
+  versions (v1 → v2 is fully supported).
 - The app version is informational and does not gate import.
 
 ## Privacy reminder

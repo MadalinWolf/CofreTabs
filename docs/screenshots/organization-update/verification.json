@@ -1,0 +1,277 @@
+{
+  "shots": [
+    "01-nested-folders-tree.png",
+    "02-breadcrumb-navigation.png",
+    "03-tag-management.png",
+    "04-tagged-websites.png",
+    "05-selection-bulk-toolbar.png",
+    "06-pinned-folders.png",
+    "07-smart-built-in.png",
+    "08-smart-custom-dialog.png",
+    "09-smart-custom-results.png",
+    "10-read-later-reading-status.png",
+    "11-undo-notification.png",
+    "12-search-advanced-filters.png",
+    "13-graphical-icon-picker.png",
+    "14-folder-grid-view.png",
+    "15-folder-list-view.png",
+    "16-drag-drop-indicator.png",
+    "17-responsive-1920.png",
+    "18-responsive-1280.png",
+    "19-responsive-1024.png",
+    "20-responsive-768.png",
+    "21-responsive-420-narrow.png",
+    "22-panel-organization.png",
+    "23-panel-drilldown.png",
+    "24-theme-sync-panel.png"
+  ],
+  "checks": {
+    "nestedTree": {
+      "devDepth": "0",
+      "hasPython": true,
+      "hasGodot": true,
+      "expanded": "true"
+    },
+    "breadcrumbs": {
+      "crumbs": [
+        "FOLDERS",
+        "Development",
+        "Python"
+      ],
+      "subs": [],
+      "subHead": null,
+      "hidden": false
+    },
+    "editDialog": {
+      "chips": [
+        "documentation"
+      ],
+      "suggestions": [
+        "documentation",
+        "godot",
+        "tutorial",
+        "weekend"
+      ],
+      "status": "unread",
+      "readLater": false,
+      "hasTagInput": true,
+      "chipsAfterAdd": [
+        "documentation",
+        "weekend"
+      ]
+    },
+    "tagChipsInRows": {
+      "count": 9,
+      "sample": [
+        "documentation",
+        "documentation",
+        "weekend",
+        "documentation"
+      ]
+    },
+    "bulk": {
+      "count": "3 selected",
+      "actions": [
+        "TAG…",
+        "UNTAG…",
+        "FAVORITE",
+        "MARK LATER",
+        "OPEN",
+        "TRASH",
+        "ALL RESULTS",
+        "NONE"
+      ],
+      "hasMove": true,
+      "hasStatus": true,
+      "selectedRows": 3
+    },
+    "escapeClearsSelection": true,
+    "pinned": {
+      "hidden": false,
+      "names": [
+        "Development",
+        "Weekend Reads"
+      ],
+      "count": "2"
+    },
+    "smartBuiltIn": {
+      "title": "READ LATER",
+      "kicker": "VAULT / SMART",
+      "rows": 2,
+      "activeSmart": 1
+    },
+    "smartBuilder": {
+      "conditions": 2,
+      "fields": [
+        "tag",
+        "favorite"
+      ],
+      "ops": [
+        "has",
+        "is"
+      ],
+      "match": "any",
+      "name": "Godot favorites"
+    },
+    "customSmart": {
+      "title": "GODOT FAVORITES",
+      "rows": 4
+    },
+    "readingMarkers": {
+      "pills": [
+        "○ Unread",
+        "○ Unread",
+        "○ Unread",
+        "○ Unread",
+        "○ Unread",
+        "● Completed",
+        "○ Unread",
+        "◐ In progress"
+      ],
+      "later": 2,
+      "pillButtons": 8
+    },
+    "statusCycled": true,
+    "undoToast": {
+      "text": "Moved to Trash. Nothing was permanently deleted — “Fetch API - MDN”.",
+      "action": "UNDO",
+      "actionVisible": true
+    },
+    "undoRestoredRow": true,
+    "searchFilters": {
+      "query": "documentation",
+      "chips": [
+        "tag: documentation×"
+      ],
+      "filterBarHidden": false,
+      "rows": 1,
+      "title": "SEARCH RESULTS"
+    },
+    "iconPicker": {
+      "buttons": 20,
+      "pressed": "research",
+      "parentOptions": 15,
+      "parentValue": ""
+    },
+    "iconApplied": true,
+    "folderGrid": {
+      "mode": "grid",
+      "cards": 13,
+      "toggleVisible": true
+    },
+    "folderList": {
+      "mode": "list",
+      "rows": 13,
+      "upDown": 24,
+      "pinButtons": 12
+    },
+    "drag": {
+      "mode": "native-started-then-synthetic-over",
+      "ok": true,
+      "dragging": true,
+      "highlighted": true,
+      "invalidMarked": 0
+    },
+    "dragResult": {
+      "subs": [
+        "Fitness",
+        "Research"
+      ],
+      "crumbs": [
+        "FOLDERS",
+        "Personal"
+      ]
+    },
+    "panelRoot": {
+      "pinnedChips": [
+        "Development0",
+        "Weekend Reads1"
+      ],
+      "folderTiles": 9,
+      "statusMarkers": 1,
+      "laterMarkers": 1
+    },
+    "panelDrilldown": {
+      "path": "↑DevelopmentLIBRARY →",
+      "hasUp": true,
+      "hasLibraryLink": true,
+      "subfolderTiles": 9,
+      "items": 0,
+      "status": 0
+    },
+    "panelGodot": {
+      "path": "↑Development›GodotLIBRARY →",
+      "crumbs": [
+        "Development",
+        "Godot"
+      ],
+      "items": 2,
+      "status": 1,
+      "later": 1
+    },
+    "themeSync": {
+      "panelTheme": "lavender",
+      "libraryTheme": "lavender",
+      "rootGreen": ""
+    },
+    "densitySync": "compact"
+  },
+  "responsive": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "name": "17-responsive-1920.png",
+      "innerWidth": 1920,
+      "scrollWidth": 1920,
+      "noHorizontalOverflow": true,
+      "sidebarVisible": true,
+      "mainVisible": true,
+      "bulkOverflows": null
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "name": "18-responsive-1280.png",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "noHorizontalOverflow": true,
+      "sidebarVisible": true,
+      "mainVisible": true,
+      "bulkOverflows": null
+    },
+    {
+      "width": 1024,
+      "height": 800,
+      "name": "19-responsive-1024.png",
+      "innerWidth": 1024,
+      "scrollWidth": 1024,
+      "noHorizontalOverflow": true,
+      "sidebarVisible": true,
+      "mainVisible": true,
+      "bulkOverflows": null
+    },
+    {
+      "width": 768,
+      "height": 1000,
+      "name": "20-responsive-768.png",
+      "innerWidth": 768,
+      "scrollWidth": 768,
+      "noHorizontalOverflow": true,
+      "sidebarVisible": true,
+      "mainVisible": true,
+      "bulkOverflows": null
+    },
+    {
+      "width": 420,
+      "height": 900,
+      "name": "21-responsive-420-narrow.png",
+      "innerWidth": 420,
+      "scrollWidth": 420,
+      "noHorizontalOverflow": true,
+      "sidebarVisible": true,
+      "mainVisible": true,
+      "bulkOverflows": null
+    }
+  ],
+  "consoleErrors": []
+}

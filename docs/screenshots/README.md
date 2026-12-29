@@ -3,6 +3,41 @@
 All images here use demo data and a local fixture page. They contain no personal
 browsing data.
 
+## v1.3.0 showcase captures (current — README + website gallery)
+
+Nine frames captured on 29 December 2026 from the packaged **v1.3.0** build.
+Each one shows a **different feature in a different theme or accent**, so no
+two screenshots are the same view recolored:
+
+| File | Feature | Look |
+| --- | --- | --- |
+| `library-v1.3.0.png` | All-tabs list with tag chips, status pills, Read Later | dark + green |
+| `folders-nested-v1.3.0.png` | Breadcrumbs, subfolder block, expandable tree | light |
+| `search-filters-v1.3.0.png` | Typed query + `tag:` filter chip | Obsidian + Ocean Blue |
+| `bulk-selection-v1.3.0.png` | Multi-select + contextual bulk toolbar | Blush |
+| `smart-builder-v1.3.0.png` | Custom smart-folder rule builder | Porcelain |
+| `edit-dialog-v1.3.0.png` | Edit dialog: tags, status, Read Later | Lavender Dream |
+| `folder-icons-v1.3.0.png` | Graphical icon picker (20 whitelisted SVGs) | Midnight |
+| `undo-toast-v1.3.0.png` | Undo toast over the card grid | dark + custom pink accent |
+| `panel-drilldown-v1.3.0.png` | Injected panel: pinned chips, path bar, reading markers | dark + pink (synced) |
+
+`showcase-verification.json` records the per-shot assertions from that run
+(version label, theme, feature state, zero console errors). The same
+Playwright-Chromium disposable-profile method described below was used, and
+`library-v1.3.0.png` / `folders-nested-v1.3.0.png` are the two images the
+product website shows (`website/assets/screenshot-library.png`,
+`website/assets/screenshot-folders.png`).
+
+## Organization Update captures (Tasks 007–016 evidence)
+
+Files in [`organization-update/`](organization-update/) (24 PNGs plus
+`verification.json`) document every area required by Task 16.8: nested tree,
+breadcrumbs, tags, drag indicator, bulk toolbar, pinned folders, built-in and
+custom smart folders, Read Later/status, undo notification, search + filter
+chips, icon picker, folder Grid/List, responsive widths
+(1920/1280/1024/768/420) and the injected panel — captured from the same
+build with machine-readable DOM checks per shot.
+
 ## Task 001 captures (current personalization review)
 
 Files in [`task-001/`](task-001/) show the Blush and Obsidian themes in the

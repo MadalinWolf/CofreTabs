@@ -14,11 +14,14 @@ import { getVault, VaultError } from '../storage/vault.js';
 import { classifyUrl } from '../lib/domain.js';
 import { isRestrictedPage, parsePageUrl, safeHttpUrlForOpening } from '../lib/url.js';
 import { normalizeTheme } from '../lib/theme.js';
+import { DENSITIES, appearanceVarsFor, normalizeAccentMap, readableOn, THEME_BG } from '../lib/appearance.js';
 import { MSG } from '../lib/messages.js';
 
 const PANEL_SCRIPT = 'src/content/panel.js';
 const LIBRARY_PAGE = 'src/library/library.html';
 const THEME_META_KEY = 'theme';
+const DENSITY_META_KEY = 'density';
+const ACCENTS_META_KEY = 'accents';
 const inFlightSaves = new Set();
 
 function logError(context, error) {
@@ -154,10 +157,12 @@ async function handlePanelInit(sender) {
 
   const vault = getVault();
   await vault.init();
-  const [existing, snapshot, storedTheme] = await Promise.all([
+  const [existing, snapshot, storedTheme, storedDensity, storedAccents] = await Promise.all([
     vault.findByUrl(parsed.href),
     vault.getPanelSnapshot(),
     vault.getMeta(THEME_META_KEY).catch(() => null),
+    vault.getMeta(DENSITY_META_KEY).catch(() => null),
+    vault.getMeta(ACCENTS_META_KEY).catch(() => null),
   ]);
   const favicon =
     typeof tab?.favIconUrl === 'string' &&
@@ -165,6 +170,10 @@ async function handlePanelInit(sender) {
     tab.favIconUrl.length <= 100_000
       ? tab.favIconUrl
       : '';
+
+  const theme = normalizeTheme(storedTheme) ?? 'dark';
+  const density = DENSITIES.includes(storedDensity) ? storedDensity : 'comfortable';
+  const accents = normalizeAccentMap(storedAccents);
 
   return {
     page: {
@@ -184,8 +193,11 @@ async function handlePanelInit(sender) {
           createdAt: existing.createdAt,
         }
       : null,
-    snapshot,
-    theme: normalizeTheme(storedTheme) ?? 'dark',
+    snapshot: withReadableFolderColors(snapshot, theme),
+    theme,
+    density,
+    accents,
+    vars: appearanceVarsFor(theme, accents[theme] ?? null),
     version: chrome.runtime.getManifest().version,
   };
 }
@@ -229,6 +241,13 @@ async function handleOpenUrl(payload) {
   const url = safeHttpUrlForOpening(payload?.url);
   if (!url) throw new VaultError('INVALID_URL', 'That saved page has an invalid URL.');
   await chrome.tabs.create({ url, active: true });
+  // Local-only open history for smart folders (Task012). Best-effort: never
+  // blocks or fails the open itself, and never touches browser history.
+  try {
+    await getVault().recordOpenByUrl(url);
+  } catch (error) {
+    logError('record-open', error);
+  }
   return { opened: true };
 }
 
@@ -241,13 +260,50 @@ async function handleOpenLibrary(payload) {
   return { opened: true };
 }
 
-async function handleThemeChanged(rawTheme) {
-  const theme = normalizeTheme(rawTheme);
+/**
+ * Folder colors are stored raw; the panel cannot derive colors itself (it is a
+ * classic script), so the worker converts them to a theme-readable variant
+ * before the snapshot leaves the extension.
+ */
+function withReadableFolderColors(snapshot, theme) {
+  if (!snapshot || !Array.isArray(snapshot.folders)) return snapshot;
+  const bg = THEME_BG[theme] ?? THEME_BG.dark;
+  for (const list of [snapshot.folders, snapshot.pinnedFolders]) {
+    if (!Array.isArray(list)) continue;
+    for (const folder of list) {
+      if (typeof folder.color === 'string' && folder.color) {
+        folder.color = readableOn(folder.color, bg);
+      }
+    }
+  }
+  return snapshot;
+}
+
+/**
+ * The library page is the single writer of appearance preferences: it owns
+ * localStorage and pushes the mirror here (local -> meta only), so no
+ * synchronization loop is possible. The panel only reads.
+ */
+async function handleAppearanceChanged(raw) {
+  const payload = raw && typeof raw === 'object' ? raw : { theme: raw };
+  const theme = normalizeTheme(payload.theme);
   if (!theme) throw new VaultError('INVALID_THEME', 'Choose a supported CofreTabs theme.');
+  const density = DENSITIES.includes(payload.density) ? payload.density : 'comfortable';
+  const accents = normalizeAccentMap(payload.accents);
 
   const vault = getVault();
   await vault.init();
   await vault.setMeta(THEME_META_KEY, theme);
+  await vault.setMeta(DENSITY_META_KEY, density);
+  await vault.setMeta(ACCENTS_META_KEY, JSON.stringify(accents));
+
+  const message = {
+    type: MSG.THEME_CHANGED,
+    theme,
+    density,
+    accents,
+    vars: appearanceVarsFor(theme, accents[theme] ?? null),
+  };
 
   // tabs.query does not require an additional permission when only ids are
   // used. Tabs without an injected panel simply reject and are ignored.
@@ -255,10 +311,10 @@ async function handleThemeChanged(rawTheme) {
   await Promise.all(
     tabs.map((tab) => {
       if (typeof tab.id !== 'number') return Promise.resolve();
-      return chrome.tabs.sendMessage(tab.id, { type: MSG.THEME_CHANGED, theme }).catch(() => {});
+      return chrome.tabs.sendMessage(tab.id, message).catch(() => {});
     }),
   );
-  return { theme };
+  return { theme, density, accents, vars: message.vars };
 }
 
 async function routeMessage(message, sender) {
@@ -274,8 +330,15 @@ async function routeMessage(message, sender) {
     case MSG.SAVE_TAB:
       return handleSaveTab(sender, message.payload);
 
-    case MSG.PANEL_SNAPSHOT:
-      return getVault().getPanelSnapshot();
+    case MSG.PANEL_SNAPSHOT: {
+      const folderId =
+        typeof message.payload?.folderId === 'string' && message.payload.folderId
+          ? message.payload.folderId.slice(0, 200)
+          : null;
+      const snapshot = await getVault().getPanelSnapshot(5, 60, { folderId });
+      const snapshotTheme = normalizeTheme(await getVault().getMeta(THEME_META_KEY).catch(() => null)) ?? 'dark';
+      return withReadableFolderColors(snapshot, snapshotTheme);
+    }
 
     case MSG.SEARCH: {
       const query = typeof message.query === 'string' ? message.query.slice(0, 200) : '';
@@ -310,7 +373,7 @@ async function routeMessage(message, sender) {
       return { refreshed: true };
 
     case MSG.THEME_CHANGED:
-      return handleThemeChanged(message.theme);
+      return handleAppearanceChanged(message);
 
     default:
       return null;

@@ -39,8 +39,8 @@ function contrast(a, b) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test('Blush and Obsidian are selectable in the library and loaded before first paint', () => {
-  for (const theme of ['dark', 'light', 'blush', 'obsidian']) {
+test('all themes are selectable in the library and loaded before first paint', () => {
+  for (const theme of ['dark', 'light', 'blush', 'obsidian', 'porcelain', 'lavender', 'midnight']) {
     assert.match(libraryHtml, new RegExp(`<option value="${theme}">`));
     assert.match(libraryCss, new RegExp(`\\.theme-preview\\[data-theme='${theme}'\\]`));
   }
@@ -48,12 +48,13 @@ test('Blush and Obsidian are selectable in the library and loaded before first p
     assert.ok(html.indexOf('theme-bootstrap.js') < html.indexOf('library.css'));
     assert.ok(html.indexOf('library.css') < html.indexOf('themes.css'));
   }
-  assert.match(themesCss, /\.ct-panel\[data-theme='blush'\]/);
-  assert.match(themesCss, /\.ct-panel\[data-theme='obsidian'\]/);
+  for (const theme of ['blush', 'obsidian', 'porcelain', 'lavender', 'midnight']) {
+    assert.match(themesCss, new RegExp(`\\.ct-panel\\[data-theme='${theme}'\\]`));
+  }
 });
 
 test('new theme palettes meet WCAG AA contrast for text and primary buttons', () => {
-  for (const theme of ['blush', 'obsidian']) {
+  for (const theme of ['blush', 'obsidian', 'porcelain', 'lavender', 'midnight']) {
     const token = themeTokens(theme);
     for (const [foreground, background] of [
       ['text', 'bg'],
@@ -72,7 +73,7 @@ test('new theme palettes meet WCAG AA contrast for text and primary buttons', ()
 
 test('new themes remove terminal scanlines and neon accent leakage', () => {
   assert.doesNotMatch(themesCss, /57,\s*255,\s*114|#39ff72/i);
-  for (const theme of ['blush', 'obsidian']) {
+  for (const theme of ['blush', 'obsidian', 'porcelain', 'lavender', 'midnight']) {
     const start = themesCss.indexOf(`:root[data-theme='${theme}'],`);
     const end = themesCss.indexOf('\n}', start);
     const block = themesCss.slice(start, end);
@@ -87,7 +88,10 @@ test('theme changes use local extension messaging without new permissions', () =
   assert.ok(manifest.web_accessible_resources[0].resources.includes('src/styles/themes.css'));
   assert.match(panelSource, /THEME_CHANGED:\s*'cofre:theme-changed'/);
   assert.match(workerSource, /case MSG\.THEME_CHANGED:/);
-  assert.match(workerSource, /chrome\.tabs\.sendMessage\(tab\.id, \{ type: MSG\.THEME_CHANGED, theme \}\)/);
+  assert.match(workerSource, /chrome\.tabs\.sendMessage\(tab\.id, message\)/);
+  assert.match(workerSource, /type: MSG\.THEME_CHANGED,\s*theme,/);
+  assert.match(workerSource, /setMeta\(DENSITY_META_KEY/);
+  assert.match(workerSource, /setMeta\(ACCENTS_META_KEY/);
 });
 
 test('both interfaces retain reduced-motion and keyboard focus rules', () => {

@@ -63,6 +63,32 @@ function snapshotAfterSave() {
   };
 }
 
+/** Drill-down payload for one folder (Task007 panel navigation). */
+function folderModeSnapshot(folderId) {
+  return {
+    stats: { active: 3, trashed: 1, folders: 2, favorites: 1 },
+    folders: [],
+    pinnedFolders: [],
+    recent: [
+      {
+        id: 'tab-folder',
+        title: 'Page inside the folder',
+        url: 'https://example.com/in-folder',
+        hostname: 'example.com',
+        folderId,
+        folderName: 'YouTube',
+        createdAt: Date.now() - 30_000,
+        deletedAt: null,
+        readingStatus: 'in_progress',
+        readLater: true,
+      },
+    ],
+    folderMode: true,
+    currentFolder: { id: folderId, name: 'YouTube', count: 1 },
+    path: [{ id: folderId, name: 'YouTube' }],
+  };
+}
+
 async function waitFor(predicate, timeout = 3000) {
   const started = Date.now();
   while (Date.now() - started < timeout) {
@@ -119,7 +145,12 @@ function createPanel({ initData, saveResponse, saveDeferred = false, searchResul
             respond({ ok: true, data: initData });
             break;
           case 'cofre:panel-snapshot':
-            respond({ ok: true, data: snapshotAfterSave() });
+            respond({
+              ok: true,
+              data: message.payload?.folderId
+                ? folderModeSnapshot(message.payload.folderId)
+                : snapshotAfterSave(),
+            });
             break;
           case 'cofre:save-tab':
             if (saveDeferred) {
@@ -280,7 +311,7 @@ test('renders untrusted titles as text, not markup', async () => {
   panel.close();
 });
 
-test('filters the vault locally and opens a folder in the library', async () => {
+test('filters the vault locally and drills into a folder inside the panel', async () => {
   const searchResults = [
     {
       id: 'tab-search',
@@ -296,12 +327,31 @@ test('filters the vault locally and opens a folder in the library', async () => 
   const panel = createPanel({ initData: baseInit(), searchResults });
 
   await waitFor(() => panel.shadow?.querySelector('.ct-search-input'));
-  const tiles = panel.shadow.querySelectorAll('.ct-folder-tile[data-action="open-folder"]');
+  const tiles = panel.shadow.querySelectorAll('.ct-folder-tile[data-action="enter-folder"]');
   assert.equal(tiles.length, 2);
   assert.equal(tiles[0].getAttribute('data-folder-id'), 'folder-yt');
+
+  // Drilling down asks the vault for that folder's own snapshot (Task007).
   tiles[0].click();
-  const folderCall = panel.calls.find((call) => call.type === 'cofre:open-library' && call.payload?.folderId);
-  assert.equal(folderCall?.payload.folderId, 'folder-yt');
+  await waitFor(() =>
+    panel.calls.some((call) => call.type === 'cofre:panel-snapshot' && call.payload?.folderId === 'folder-yt'),
+  );
+  // The path bar appears with an up control and the folder name.
+  await waitFor(() => panel.shadow.querySelector('.ct-path:not([hidden])'));
+  assert.equal(panel.shadow.querySelector('.ct-path-current')?.textContent, 'YouTube');
+  assert.ok(panel.shadow.querySelector('.ct-path-up[data-action="folder-up"]'));
+  // The folder's own pages render, with reading-status / Read Later markers.
+  assert.equal(panel.shadow.querySelector('.ct-item-title')?.textContent, 'Page inside the folder');
+  assert.ok(panel.shadow.querySelector('.ct-status'));
+  assert.ok(panel.shadow.querySelector('.ct-later'));
+
+  // Going back up re-requests the root snapshot.
+  panel.shadow.querySelector('.ct-path-up').click();
+  await waitFor(() =>
+    panel.calls.some(
+      (call) => call.type === 'cofre:panel-snapshot' && !call.payload?.folderId && panel.shadow.querySelector('.ct-folder-tile'),
+    ),
+  );
 
   const input = panel.shadow.querySelector('.ct-search-input');
   input.value = 'found';

@@ -59,9 +59,12 @@ A declared content script would run on every page load and would require host
 permissions (or broad `matches`). That conflicts with the privacy model. The
 panel is injected only after an explicit toolbar click, using `activeTab`.
 
-## Data model (IndexedDB schema v1)
+## Data model (IndexedDB schema v2)
 
-Database: `cofretabs`.
+Database: `cofretabs`. Schema v2 is additive: the only structural change over
+v1 is the `tags` store, created by a guarded, idempotent upgrade that never
+rewrites existing rows. All organization fields are optional on existing
+records and normalize to safe defaults when read, so v1 data stays valid.
 
 ### `tabs` store
 
@@ -76,6 +79,13 @@ Database: `cofretabs`.
 | `folderName` | Denormalized display name for resilience. |
 | `faviconUrl` | Inline `data:image/*` only, or `''`. |
 | `note` | Sanitized plain text, max 4,000 chars. |
+| `favorite` | Boolean; `false` when missing (legacy). |
+| `tags` | Array of tag ids (v2). Missing = `[]`. |
+| `sortOrder` | Manual order index (v2); `null` = natural order. |
+| `readingStatus` | `unread` / `in_progress` / `completed` (v2); missing = `unread`. |
+| `readLater` | Boolean (v2); missing = `false`. |
+| `lastOpenedAt` | Epoch ms or `null` (v2). Written only for pages opened through CofreTabs. |
+| `openedCount` | Non-negative int or `null` (v2). `null` = unknown history (legacy), `0` = known never opened. |
 | `createdAt` / `updatedAt` | Epoch milliseconds. |
 | `deletedAt` | `null` for active, epoch ms for Trash. |
 
@@ -88,15 +98,31 @@ Indexes: `urlKey`, `createdAt`, `folderId`, `deletedAt`.
 | `id` | Local id. |
 | `key` | Registrable domain / IP / grouping key. |
 | `name` | Display name, max 80 chars. |
+| `type` | `site` (automatic domain folder) or `custom`. |
+| `color` / `emoji` / `icon` | Optional customization (v2 `icon` is a whitelisted id); `null` when absent. |
+| `parentId` | Parent folder id or `null` = root (v2). Missing on legacy rows = root. |
+| `sortOrder` | Manual sibling order (v2); `null` = natural order. |
+| `pinned` / `pinnedOrder` | Pinned reference state and manual pin order (v2). |
 | `createdAt` / `updatedAt` | Epoch milliseconds. |
 
-Index: `key`.
+Index: `key`. Hierarchy rules (cycles, depth cap 6, repair of invalid data)
+live in `src/lib/organize.js`.
+
+### `tags` store (v2)
+
+| Field | Notes |
+| --- | --- |
+| `id` | Local id; tab records reference tags by this id so renames never break associations. |
+| `name` / `nameLower` | Display name and lowercase key for case-insensitive dedupe. |
+| `color` | Optional `#rrggbb`. |
+| `createdAt` | Epoch milliseconds. |
 
 ### `meta` store
 
-Holds the schema version (`schemaVersion`). `init()` creates stores/indexes if
-needed and writes the version. There is no destructive migration path yet
-because v1 is the first schema.
+Holds the schema version (`schemaVersion`), appearance mirrors
+(`theme`/`density`/`accents`), and the smart-folder definition list
+(`smartFolders`, JSON). `init()` creates stores/indexes if needed; the v1 → v2
+upgrade adds only the `tags` store and is safe to run repeatedly.
 
 ## URL and folder classification
 

@@ -48,6 +48,20 @@ function buildInitData(folderCount) {
   };
 }
 
+/** Drill-down payload returned when the panel requests one folder (Task007). */
+function folderModeSnapshot(folderId) {
+  const name = folderId === '__favorites__' ? 'Favorites' : `Inside ${folderId}`;
+  return {
+    stats: { active: 0, trashed: 0, folders: 0, favorites: 0 },
+    folders: [],
+    pinnedFolders: [],
+    recent: [],
+    folderMode: true,
+    currentFolder: { id: folderId, name, count: 0 },
+    path: [{ id: folderId, name }],
+  };
+}
+
 async function waitFor(predicate, timeout = 3000) {
   const started = Date.now();
   while (Date.now() - started < timeout) {
@@ -99,6 +113,8 @@ function createPanel({ initData }) {
         };
         if (message.type === 'cofre:panel-init') {
           respond({ ok: true, data: initData });
+        } else if (message.type === 'cofre:panel-snapshot' && message.payload?.folderId) {
+          respond({ ok: true, data: folderModeSnapshot(message.payload.folderId) });
         } else {
           respond({ ok: true, data: {} });
         }
@@ -122,7 +138,7 @@ function createPanel({ initData }) {
       return this.host?.shadowRoot;
     },
     tiles() {
-      return Array.from(this.shadow.querySelectorAll('.ct-folder-tile[data-action="open-folder"]'));
+      return Array.from(this.shadow.querySelectorAll('.ct-folder-tile[data-action="enter-folder"]'));
     },
     navButtons() {
       return Array.from(this.shadow.querySelectorAll('.ct-folder-nav-btn'));
@@ -242,7 +258,7 @@ test('the final partial page keeps a stable 3x3 layout with empty placeholders',
   const grid = panel.shadow.querySelector('.ct-folder-grid');
   const cells = grid.children.length;
   assert.equal(cells, GRID_VISIBLE, 'the grid keeps 9 cells even on a partial page');
-  const real = grid.querySelectorAll('.ct-folder-tile[data-action="open-folder"]').length;
+  const real = grid.querySelectorAll('.ct-folder-tile[data-action="enter-folder"]').length;
   const placeholders = grid.querySelectorAll('.ct-folder-tile-empty').length;
   assert.equal(real, 7); // folders 10..16
   assert.equal(placeholders, 2);
@@ -266,15 +282,19 @@ test('nav labels are accessible and the position readout is a live region', asyn
   panel.close();
 });
 
-test('clicking a folder tile opens it in the library with its id', async () => {
+test('clicking a folder tile drills into it inside the panel', async () => {
   const panel = createPanel({ initData: buildInitData(3) });
   await waitFor(() => panel.shadow?.querySelector('.ct-folder-grid'));
 
   const tile = panel.tiles().find((t) => t.getAttribute('data-folder-id') === 'folder-2');
   tile.click();
-  const call = panel.calls.find((c) => c.type === 'cofre:open-library' && c.payload?.folderId);
+  await waitFor(() =>
+    panel.calls.some((c) => c.type === 'cofre:panel-snapshot' && c.payload?.folderId === 'folder-2'),
+  );
+  const call = panel.calls.find((c) => c.type === 'cofre:panel-snapshot' && c.payload?.folderId === 'folder-2');
   assert.equal(call.payload.folderId, 'folder-2');
-  assert.equal(call.payload.view, 'folder');
+  // The drill-down path bar renders before the test finishes.
+  await waitFor(() => panel.shadow.querySelector('.ct-path:not([hidden])'));
 
   panel.close();
 });

@@ -1,0 +1,75 @@
+{
+  "consoleErrors": [],
+  "chipPressed": "true",
+  "accent": {
+    "green": "#64a9ff",
+    "btnBg": "#64a9ff",
+    "btnText": "#000000",
+    "pressed": "true",
+    "status": "Custom accent #64a9ff",
+    "stored": {
+      "obsidian": "#64a9ff"
+    }
+  },
+  "hexInput": {
+    "afterInvalid": {
+      "status": "Invalid color — use a value like #64a9ff",
+      "error": true,
+      "green": "#64a9ff"
+    },
+    "afterValid": {
+      "status": "Custom accent #ffaa55",
+      "green": "#ffaa55",
+      "stored": {
+        "obsidian": "#ffaa55"
+      }
+    }
+  },
+  "folders": {
+    "youtube": {
+      "accent": "#3b82f6",
+      "icon": "🎬"
+    },
+    "research": {
+      "accent": "#976cf7",
+      "icon": "🔬"
+    },
+    "cards": 10
+  },
+  "folderDialog": {
+    "title": "NEW FOLDER",
+    "submit": "> CREATE",
+    "colors": 10,
+    "emojis": 20
+  },
+  "folderCreatedViaDialog": true,
+  "layout": {
+    "viewmode": "grid",
+    "density": "compact",
+    "cards": 6,
+    "viewPressed": "true",
+    "densityPressed": "true",
+    "firstCardActions": 6,
+    "storedView": "grid",
+    "storedDensity": "compact"
+  },
+  "restoredAfterReload": {
+    "theme": "obsidian",
+    "density": "compact",
+    "viewmode": "grid",
+    "accent": "#64a9ff",
+    "accents": {
+      "obsidian": "#64a9ff"
+    }
+  },
+  "panel": {
+    "theme": "obsidian",
+    "density": "compact",
+    "green": "#64a9ff",
+    "saveBg": "rgb(100, 169, 255)"
+  },
+  "panelFolder": {
+    "text": "🎬YouTube1",
+    "accent": "#3b82f6"
+  }
+}

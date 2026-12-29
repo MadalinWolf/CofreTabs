@@ -37,16 +37,16 @@ Everything lives in IndexedDB inside your browser profile. There is no backend, 
 
 ### 📥 Downloads
 
-**CofreTabs v1.2.0 is available for free!**
+**CofreTabs v1.3.0 is available for free!**
 
 Choose whichever platform you prefer. Both provide the same free browser extension, with no premium features, subscriptions, or hidden costs.
 
 | Platform | Availability | Get it |
 |:--|:--|:--|
-| 💾 GitHub Releases | ✅ v1.2.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
+| 💾 GitHub Releases | ✅ v1.3.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
 | 🛍️ Gumroad | ✅ Available · Pay What You Want | [Download Free on Gumroad](https://madalinwolf.gumroad.com/l/cofretabs) |
 
-**Older versions stay available:** [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
+**Older versions stay available:** [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
 
 **💚 Want to support development?** Gumroad lets you choose your own contribution, including **€0**. You can download CofreTabs completely free, or contribute any amount you wish.
 
@@ -54,7 +54,7 @@ Choose whichever platform you prefer. Both provide the same free browser extensi
 
 For the latest updates and source code, visit the [GitHub repository](https://github.com/MadalinWolf/CofreTabs).
 
-**Current version:** `1.2.0`
+**Current version:** `1.3.0`
 
 **Browser compatibility:** Chrome 102+, Microsoft Edge 102+, Brave, Vivaldi, and Opera (Chromium-based browsers supporting Manifest V3).
 
@@ -144,19 +144,57 @@ The built-in Favorites folder cannot be deleted.
 
 Create folders, rename them, and move saved tabs into them using the inline **MOVE** selector.
 
-Deleting a custom folder is safe: its active tabs go to Trash instead of being destroyed.
+Folders can be **nested**: put folders inside other folders (up to six levels), browse the expandable sidebar tree, and jump around with breadcrumbs. Deleting a folder is always safe — its active tabs go to Trash, its subfolders are lifted to the deleted folder's parent, and the whole operation can be undone.
 
-### 🌙 Light and Dark Themes
+### 🏷️ Tags
 
-Switch themes from the library sidebar. The selected theme applies to both the library and the panel and persists across launches.
+Tag any saved page with any number of keywords, independent of its folder. Tags show as compact chips on every row and card (Grid and List), can be filtered from the sidebar with one click, searched with `tag:name`, renamed without losing assignments, and applied in bulk. Tags survive editing, moving, Trash/restore, browser restarts and backup round-trips.
 
-Until you choose a theme, CofreTabs defaults to your system preference.
+### 📌 Pinned Folders
+
+Pin the folders you use constantly for one-click access. Pins appear in a compact sidebar section and as chips in the injected panel, keep their own manual order, and always reflect the real folder — rename it, recolor it or move it and the pin follows.
+
+### ⚡ Smart Folders
+
+Dynamic collections that update themselves: **Recently Saved**, **Recently Opened**, **Never Opened**, **Untagged**, **Forgotten**, **With Notes** and **Read Later** are built in, and a rule builder lets you create your own from structured conditions (folder, domain, tag, favorite, reading status, Read Later, notes, dates, text) combined with AND/OR. Smart folders never copy or move your pages — they are saved views over the same records.
+
+### 📖 Reading Status and Read Later
+
+Track pages as **Unread → In progress → Completed** (glyph *and* word, never color alone) and mark anything for **Read Later** independently of favorites. Opening a page never marks it read for you. Both survive Trash, restarts and backups, feed the Read Later smart folder, and can be changed in bulk.
+
+### ↩️ Undo
+
+Accidental moves, trashes, tag/favorite/status/pin changes and bulk operations offer **UNDO** directly in the notification — grouped bulk actions reverse as a single step. Undo is session-scoped (bounded to the current library session); permanent deletions are clearly marked as final.
+
+### 🔍 Advanced Search and Filters
+
+Combine plain words with lightweight filters — `documentation tag:python is:favorite status:unread has:notes domain:github.com saved:7d` — or click tags in the sidebar to build removable filter chips with Clear All. Search, chips and smart folders share one filter engine, so Grid, List and smart results always agree. Queries are tokenized, never executed as code or regular expressions.
+
+### 🖱️ Drag & Drop
+
+Drag pages into folders, drag folders into other folders (or back to the root) and reorder pages and folders manually with the **Manual order** sort — with clear valid/invalid drop indicators. Every drag has a non-drag alternative (MOVE menus, the folder Parent select, ↑/↓ buttons), so a mouse is never required.
+
+### ▦ Grid/List Views and Density
+
+The library can display saved tabs as the classic **list** or as a **grid** of cards, with a toolbar toggle — and the folders view supports both presentations too. A second toggle switches **Comfortable/Compact density** — compact tightens rows, cards and navigation for large collections. Preferences persist across restarts; the panel follows the density preference while keeping its narrow layout. Both toggles have accessible labels and pressed states.
 
 ### 🧩 Compact Folder Grid
 
 The panel displays up to nine folders in a **3×3 grid**, with icons, names, and counts.
 
-When there are more folders, up/down controls move through the grid one row at a time.
+When there are more folders, up/down controls move through the grid one row at a time. Tapping a folder **drills down inside the panel** — a path bar with an up control, clickable breadcrumbs and a shortcut to the full library view — and pinned folders stay one tap away as chips.
+
+### 🎨 Themes, Accents and Live Previews
+
+CofreTabs ships **seven themes** — the original Dark and Light looks plus Blush, Obsidian, Porcelain, Lavender Dream and Midnight. The sidebar shows a compact preview chip for every theme (background, surface, text and accent colors) so you can see a theme before selecting it.
+
+The selected theme applies to both the library and the injected panel and persists across launches. Until you choose a theme, CofreTabs defaults to your system preference.
+
+Each theme also has an independent **accent color**: pick one of eight presets (Emerald, Ocean Blue, Rose Pink, Lavender, Amber, Crimson, Pearl, Turquoise), choose a custom color, or type a HEX value. Accents are stored **per theme** — Obsidian can keep a blue accent while Blush keeps lavender — and they drive primary buttons, links, focus rings, selected navigation and highlights. Derived accent shades guarantee readable contrast in every theme, and semantic colors (errors, warnings, success) are never overridden. **RESET** returns a theme to its original accent.
+
+### 🏷️ Folder Colors, Icons and Emojis
+
+Folders can be styled from the folder create/edit dialog: pick a color from the accessible palette (or a custom HEX), choose an emoji icon from the curated set (or type your own), or pick one of **20 graphical icons** from the icon grid (development, work, gaming, education, shopping, music, movies, photography, art, travel, fitness, finance, books, tools, personal, research, documents, entertainment, favorites, default). The customization applies everywhere the folder appears — sidebar, folder cards and rows, tab tags, move/edit menus and the injected panel — is stored with the folder in local storage, and survives backups. Only validated icon ids are ever rendered (no raw SVG/HTML), existing folders keep working unchanged, and folder colors are contrast-adjusted per theme.
 
 ### 📝 Editable Titles and Notes
 
@@ -170,9 +208,9 @@ Import supports **merge** and **replace** modes, validates the entire file befor
 
 Malformed files are rejected before any data is written. Newer, unknown schema versions are refused with an upgrade message.
 
-Backups are created locally and do not leave your machine unless you move the exported file yourself.
+Backups created by this version (schema v2) also carry the full organization: folder hierarchy, manual order, pins, colors/emojis/graphical icons, tags and their associations, reading status, Read Later, open-history metadata, smart-folder definitions and an appearance snapshot (applied only by a *replace* import). Older schema v1 files still import unchanged. Backups are created locally and do not leave your machine unless you move the exported file yourself.
 
-See [`docs/BACKUP-FORMAT.md`](docs/BACKUP-FORMAT.md) for the format specification.
+See [`docs/BACKUP-FORMAT.md`](docs/BACKUP-FORMAT.md) for the format specification and [`docs/ORGANIZATION.md`](docs/ORGANIZATION.md) for the organization semantics.
 
 ### 🖥️ Retro Terminal Interface
 
@@ -202,61 +240,63 @@ See [Why these permissions?](#-privacy) for the explanation of each permission.
 
 ## 🖥️ Take a Look Inside
 
-The screenshots below were captured from the real v1.1.0 build in Chrome, using the actual panel and library code with a local fixture page and demo data. No personal browsing data is shown. See [`docs/screenshots/README.md`](docs/screenshots/README.md) for capture details.
-
-### The save panel
-
-Review the current page — title, host, automatic folder and the 3×3 folder grid — before deciding whether to save it.
-
-![CofreTabs v1.1.0 slide-over save panel with the folder grid](docs/screenshots/panel-v1.1.0.png)
-
-### Save confirmed
-
-The success state appears after the local database confirms the write.
-
-![CofreTabs v1.1.0 panel showing an acknowledged save](docs/screenshots/panel-saved-v1.1.0.png)
+The screenshots below were captured from the real v1.3.0 build in headless Chromium, using the actual extension code with a local fixture page and demo data. Every frame shows a **different feature** in a **different theme or accent**, so no two look alike. No personal browsing data is shown. See [`docs/screenshots/README.md`](docs/screenshots/README.md) for capture details and [`docs/screenshots/showcase-verification.json`](docs/screenshots/showcase-verification.json) for the machine-readable checks.
 
 ### The library — dark theme
 
-Favorites, custom folders, saved tabs with notes, MOVE controls and the theme switch.
+All saved pages with tag chips, reading-status pills and Read Later flags in the classic list view.
 
-![CofreTabs v1.1.0 library in the dark theme](docs/screenshots/library-v1.1.0.png)
+![CofreTabs v1.3.0 library in the dark theme with tags and reading status](docs/screenshots/library-v1.3.0.png)
 
-### The library — light theme
+### Nested folders — light theme
 
-The same vault in the light theme — the switch persists across launches and defaults to your system preference.
+Breadcrumbs, the subfolder block and the expandable sidebar tree: Development → Godot / Python.
 
-![CofreTabs v1.1.0 library in the light theme](docs/screenshots/library-light-v1.1.0.png)
+![CofreTabs v1.3.0 nested folders with breadcrumbs in the light theme](docs/screenshots/folders-nested-v1.3.0.png)
 
-### The panel in the light theme
+### Search and filters — Obsidian + Ocean Blue
 
-![CofreTabs v1.1.0 save panel in the light theme](docs/screenshots/panel-light-v1.1.0.png)
+Typed `documentation` combined with a `tag: documentation` filter chip — the same engine backs Grid, List and smart folders.
 
-### Favorites
+![CofreTabs v1.3.0 advanced search with a tag filter chip in the Obsidian theme](docs/screenshots/search-filters-v1.3.0.png)
 
-Heart any saved tab to collect it in the Favorites view — favoriting is a tag, the tab stays in its folder.
+### Bulk selection — Blush
 
-![CofreTabs v1.1.0 Favorites view](docs/screenshots/favorites-v1.1.0.png)
+Three pages selected; the contextual toolbar offers move, tag, status, favorites, Read Later, open and Trash as one action.
 
-### Search
+![CofreTabs v1.3.0 multi-selection with the bulk action toolbar in the Blush theme](docs/screenshots/bulk-selection-v1.3.0.png)
 
-Search matches title, URL, hostname, folder and notes.
+### Smart folder builder — Porcelain
 
-![CofreTabs v1.1.0 library search results](docs/screenshots/search-v1.1.0.png)
+Structured rules — tag has godot, favorite is yes — combined with AND/OR. Rules are data, never code.
 
-### Trash
+![CofreTabs v1.3.0 custom smart folder builder in the Porcelain theme](docs/screenshots/smart-builder-v1.3.0.png)
 
-Restore a trashed tab, delete it forever, or empty the Trash.
+### Edit dialog — Lavender Dream
 
-![CofreTabs v1.1.0 Trash view](docs/screenshots/trash-v1.1.0.png)
+Tags with suggestions, reading status and Read Later on the same editing surface.
 
-### Backup import
+![CofreTabs v1.3.0 edit dialog with tags and reading status in the Lavender theme](docs/screenshots/edit-dialog-v1.3.0.png)
 
-The import dialog validates the whole file and previews it before you choose merge or replace mode.
+### Graphical folder icons — Midnight
 
-![CofreTabs v1.1.0 backup import dialog](docs/screenshots/import-v1.1.0.png)
+Twenty whitelisted SVG icons next to emoji and color — only validated ids are ever rendered.
 
-> The original v1.0.0 captures are kept alongside these in [`docs/screenshots/`](docs/screenshots/) (`panel.png`, `panel-saved.png`, `library.png`).
+![CofreTabs v1.3.0 graphical folder icon picker in the Midnight theme](docs/screenshots/folder-icons-v1.3.0.png)
+
+### Undo — dark + custom pink accent
+
+Every recoverable action offers UNDO in the toast — here over the card grid view.
+
+![CofreTabs v1.3.0 undo notification over the grid view with a custom pink accent](docs/screenshots/undo-toast-v1.3.0.png)
+
+### Injected panel — drill-down
+
+Pinned chips, the folder path bar (↑ Development › Godot) and reading markers, synced to the library theme.
+
+![CofreTabs v1.3.0 injected panel drilled into a folder with pinned chips](docs/screenshots/panel-drilldown-v1.3.0.png)
+
+> Previous captures stay in [`docs/screenshots/`](docs/screenshots/): the v1.1.0 set (`*-v1.1.0.png`), the v1.0.0 originals (`panel.png`, `panel-saved.png`, `library.png`), plus the task-specific review folders.
 
 ---
 
@@ -437,17 +477,17 @@ The store listings are not currently published. Use the manual installation inst
 
 ## 📦 Release Status
 
-**Version in the source manifest and package metadata: `1.2.0`.**
+**Version in the source manifest and package metadata: `1.3.0`.**
 
 | Item | Status |
 |:--|:--|
 | Source repository | ✅ Public |
-| Current version | `1.2.0` |
+| Current version | `1.3.0` |
 | Price | ✅ Free (donations optional) |
 | Chrome Web Store | Not published |
 | Microsoft Edge Add-ons | Not published |
-| GitHub Releases | ✅ [CofreTabs v1.2.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) |
-| Previous releases | [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
+| GitHub Releases | ✅ [CofreTabs v1.3.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) |
+| Previous releases | [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
 
 Store listing copy and submission preparation are documented in [`docs/STORE.md`](docs/STORE.md) and [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md).
 

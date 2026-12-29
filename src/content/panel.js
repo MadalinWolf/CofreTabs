@@ -25,7 +25,7 @@
     OPEN_LIBRARY: 'cofre:open-library',
     THEME_CHANGED: 'cofre:theme-changed',
   };
-  const THEMES = new Set(['dark', 'light', 'blush', 'obsidian']);
+  const THEMES = new Set(['dark', 'light', 'blush', 'obsidian', 'porcelain', 'lavender', 'midnight']);
   const SAVE_MIN_ANIMATION_MS = 360;
   // Folder grid: 3 columns x 3 rows visible, advancing one row (3 folders)
   // per navigation click. Must stay in sync with the CSS grid.
@@ -44,8 +44,10 @@
     snapshot: null,
     results: null,
     query: '',
-    version: '1.2.0',
+    version: '1.3.0',
     theme: 'dark',
+    density: 'comfortable',
+    accentVarKeys: [],
     host: null,
     shadow: null,
     panel: null,
@@ -57,6 +59,8 @@
     messageListener: null,
     outsideListener: null,
     folderOffset: 0,
+    folderId: null,
+    folderPath: [],
   };
 
   // ---------------------------------------------------------------- utilities
@@ -125,6 +129,45 @@
       hash = Math.imul(hash, 0x01000193) >>> 0;
     }
     return hash >>> 0;
+  }
+
+  // ---------------------------------------------------------------- appearance
+  // Accent overrides arrive pre-derived from the service worker (see
+  // src/lib/appearance.js). Only whitelisted properties with a safe value
+  // shape are ever assigned; user input never reaches CSS as raw text.
+
+  const ACCENT_VAR_KEYS = [
+    '--green',
+    '--green-2',
+    '--btn-primary-bg',
+    '--btn-primary-text',
+    '--btn-primary-hover-bg',
+    '--btn-primary-glow',
+    '--logo-accent',
+    '--logo-accent-2',
+  ];
+  const VAR_VALUE_RE = /^(#[0-9a-f]{6}|rgba\(\s*\d{1,3},\s*\d{1,3},\s*\d{1,3},\s*0?\.\d+\s*\))$/i;
+
+  function sanitizePanelVars(vars) {
+    if (!vars || typeof vars !== 'object') return null;
+    const out = {};
+    for (const key of ACCENT_VAR_KEYS) {
+      const value = vars[key];
+      if (typeof value === 'string' && VAR_VALUE_RE.test(value)) out[key] = value;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function applyAccentVars(host, vars) {
+    if (!host || !host.style || typeof host.style.setProperty !== 'function') return;
+    for (const key of state.accentVarKeys) host.style.removeProperty(key);
+    state.accentVarKeys = [];
+    const clean = sanitizePanelVars(vars);
+    if (!clean) return;
+    for (const [key, value] of Object.entries(clean)) {
+      host.style.setProperty(key, value);
+      state.accentVarKeys.push(key);
+    }
   }
 
   function folderGlyph(seed) {
@@ -266,6 +309,8 @@
     state.snapshot = data.snapshot;
     state.version = data.version || '1.0.0';
     state.theme = THEMES.has(data.theme) ? data.theme : 'dark';
+    state.density = data.density === 'compact' ? 'compact' : 'comfortable';
+    state.accentVars = sanitizePanelVars(data.vars);
     state.folderOffset = 0;
     state.previouslyFocused = document.activeElement;
 
@@ -342,11 +387,15 @@
       spellcheck: 'false',
     });
     const folderGrid = el('div', { class: 'ct-folders', role: 'group', 'aria-label': 'Vault folders' });
+    const pinnedRow = el('div', { class: 'ct-pinned', role: 'group', 'aria-label': 'Pinned folders', hidden: true });
+    const pathBar = el('div', { class: 'ct-path', hidden: true });
     const results = el('div', { class: 'ct-results' });
 
     const vaultSection = el('section', { class: 'ct-section ct-vault-section', 'aria-labelledby': 'ct-vault-heading' }, [
       vaultHead,
       el('div', { class: 'ct-search' }, [el('span', { class: 'ct-search-prompt', 'aria-hidden': 'true', text: '>' }), searchInput]),
+      pinnedRow,
+      pathBar,
       folderGrid,
       results,
     ]);
@@ -370,6 +419,7 @@
         'aria-labelledby': 'ct-panel-title',
         'aria-describedby': 'ct-panel-desc',
         'data-theme': state.theme,
+        'data-density': state.density,
       },
       [header, body, footer, srStatus, srAlert],
     );
@@ -383,6 +433,9 @@
 
     shadow.append(panel);
     document.documentElement.append(host);
+    // Accent vars must live on the panel element itself: the theme token blocks
+    // re-declare the same properties there and would shadow host inheritance.
+    applyAccentVars(panel, state.accentVars);
 
     state.host = host;
     state.shadow = shadow;
@@ -398,6 +451,8 @@
       vaultCount,
       searchInput,
       folderGrid,
+      pinnedRow,
+      pathBar,
       results,
       srStatus,
       srAlert,
@@ -433,6 +488,24 @@
             state.theme = message.theme;
             state.panel?.setAttribute('data-theme', state.theme);
           }
+          if (message.density === 'compact' || message.density === 'comfortable') {
+            state.density = message.density;
+            state.panel?.setAttribute('data-density', state.density);
+          }
+          state.accentVars = sanitizePanelVars(message.vars);
+          applyAccentVars(state.panel, state.accentVars);
+          // Re-read the snapshot so folder colors re-derive for the new theme.
+          send({
+            type: MSG.PANEL_SNAPSHOT,
+            payload: state.folderId ? { folderId: state.folderId } : undefined,
+          })
+            .then((response) => {
+              if (response && response.ok && response.data) {
+                state.snapshot = response.data;
+                renderVault();
+              }
+            })
+            .catch(() => {});
           sendResponse({ theme: state.theme });
           return false;
         }
@@ -545,12 +618,35 @@
     const snapshot = state.snapshot || { stats: { active: 0, folders: 0, trashed: 0 }, folders: [], recent: [] };
     vaultCount.textContent = String(snapshot.stats?.active ?? 0);
 
+    renderPinned();
+    renderPathBar();
     renderFolderGrid();
     const folders = Array.isArray(snapshot.folders) ? snapshot.folders : [];
 
     if (state.query) {
       renderResults(state.results || []);
-    } else if ((snapshot.stats?.active ?? 0) === 0 && !folders.length) {
+      return;
+    }
+
+    // Drill-down view: this folder's own pages (subfolders live in the grid).
+    if (snapshot.folderMode) {
+      const items = Array.isArray(snapshot.recent) ? snapshot.recent : [];
+      if (!items.length && !folders.length) {
+        results.replaceChildren(
+          el('div', { class: 'ct-empty' }, [
+            el('div', { class: 'ct-empty-title', text: '[ FOLDER EMPTY ]' }),
+            el('p', { text: 'Nothing saved in this folder yet. Save a page while you are here, or pick a subfolder above.' }),
+          ]),
+        );
+      } else if (!items.length) {
+        results.replaceChildren(el('div', { class: 'ct-hint', text: 'no saved pages in this folder yet.' }));
+      } else {
+        renderItems(items);
+      }
+      return;
+    }
+
+    if ((snapshot.stats?.active ?? 0) === 0 && !folders.length) {
       results.replaceChildren(
         el('div', { class: 'ct-empty' }, [
           el('div', { class: 'ct-empty-title', text: '[ VAULT EMPTY ]' }),
@@ -560,6 +656,110 @@
     } else {
       renderItems(snapshot.recent || []);
     }
+  }
+
+  /** Compact pinned-folder chips (Task011): references, quick drill-down. */
+  function renderPinned() {
+    const { pinnedRow } = state.els;
+    if (!pinnedRow) return;
+    const pinned = Array.isArray(state.snapshot?.pinnedFolders) ? state.snapshot.pinnedFolders : [];
+    pinnedRow.replaceChildren();
+    pinnedRow.hidden = pinned.length === 0;
+    if (!pinned.length) return;
+    pinnedRow.append(el('span', { class: 'ct-pinned-label', 'aria-hidden': 'true', text: 'PIN' }));
+    for (const folder of pinned) {
+      const chip = el(
+        'button',
+        {
+          class: 'ct-pin-chip',
+          type: 'button',
+          'data-action': 'enter-folder',
+          'data-folder-id': folder.id,
+          title: `Open ${String(folder.name || 'folder')} (${Number(folder.count) || 0} tabs)`,
+          'aria-label': `Open pinned folder ${folder.name}, ${Number(folder.count) || 0} tabs`,
+        },
+        [
+          el('span', { class: 'ct-pin-chip-name', text: String(folder.name || 'Folder') }),
+          el('span', { class: 'ct-pin-chip-count', text: String(Number(folder.count) || 0) }),
+        ],
+      );
+      if (typeof folder.color === 'string' && /^#[0-9a-f]{6}$/i.test(folder.color)) {
+        chip.style.setProperty('--folder-accent', folder.color);
+      }
+      pinnedRow.append(chip);
+    }
+  }
+
+  /** Breadcrumb path + up control while drilled into a folder (Task007). */
+  function renderPathBar() {
+    const { pathBar } = state.els;
+    if (!pathBar) return;
+    const snapshot = state.snapshot || {};
+    if (!snapshot.folderMode || !state.folderId) {
+      pathBar.replaceChildren();
+      pathBar.hidden = true;
+      return;
+    }
+    const path = Array.isArray(snapshot.path) ? snapshot.path : [];
+    const nodes = [
+      el('button', {
+        class: 'ct-path-up',
+        type: 'button',
+        'data-action': 'folder-up',
+        'aria-label': 'Back to all folders',
+        title: 'Back to all folders',
+        text: '\u2191',
+      }),
+    ];
+    path.forEach((crumb, index) => {
+      if (index) nodes.push(el('span', { class: 'ct-path-sep', 'aria-hidden': 'true', text: '\u203a' }));
+      nodes.push(
+        index === path.length - 1
+          ? el('span', { class: 'ct-path-current', 'aria-current': 'page', text: String(crumb.name || '') })
+          : el('button', {
+              class: 'ct-path-crumb',
+              type: 'button',
+              'data-action': 'folder-crumb',
+              'data-folder-id': crumb.id,
+              text: String(crumb.name || ''),
+            }),
+      );
+    });
+    nodes.push(
+      el('button', {
+        class: 'ct-link ct-path-lib',
+        type: 'button',
+        'data-action': 'open-folder-library',
+        'data-folder-id': state.folderId,
+        text: 'LIBRARY \u2192',
+      }),
+    );
+    pathBar.replaceChildren(...nodes);
+    pathBar.hidden = false;
+  }
+
+  /** Requests a snapshot for `folderId` (null = root) and re-renders. */
+  async function drillTo(folderId) {
+    state.folderId = folderId || null;
+    state.folderOffset = 0;
+    state.query = '';
+    state.results = null;
+    const { searchInput } = state.els;
+    if (searchInput) searchInput.value = '';
+    try {
+      const response = await send({
+        type: MSG.PANEL_SNAPSHOT,
+        payload: folderId ? { folderId } : undefined,
+      });
+      if (response?.ok && response.data) {
+        state.snapshot = response.data;
+      } else if (folderId) {
+        state.folderId = null; // folder vanished; fall back to the root view
+      }
+    } catch {
+      if (folderId) state.folderId = null;
+    }
+    renderVault();
   }
 
   /**
@@ -576,7 +776,14 @@
     const snapshot = state.snapshot || {};
     const folders = Array.isArray(snapshot.folders) ? snapshot.folders : [];
     if (!folders.length) {
-      folderGrid.append(el('span', { class: 'ct-hint', text: 'no folders yet \u2014 save your first page.' }));
+      folderGrid.append(
+        el('span', {
+          class: 'ct-hint',
+          text: snapshot.folderMode
+            ? 'no subfolders here.'
+            : 'no folders yet \u2014 save your first page.',
+        }),
+      );
       return;
     }
 
@@ -635,20 +842,23 @@
     const count = Number(folder.count) || 0;
 
     const iconHost = el('span', { class: 'ct-folder-tile-icon', 'aria-hidden': 'true' });
-    if (kind === 'custom') {
+    const emoji = typeof folder.emoji === 'string' ? folder.emoji.replace(/[<>]/g, '').slice(0, 8) : '';
+    if (emoji) {
+      iconHost.append(el('span', { class: 'ct-folder-glyph ct-folder-emoji', text: emoji }));
+    } else if (kind === 'custom') {
       iconHost.append(el('span', { class: 'ct-folder-glyph', text: folderGlyph(folder.id || name) }));
     } else {
       iconHost.append(folderIcon(kind));
     }
 
-    return el(
+    const tile = el(
       'button',
       {
         class: 'ct-folder-tile',
         type: 'button',
-        'data-action': 'open-folder',
+        'data-action': 'enter-folder',
         'data-folder-id': folder.id,
-        title: `Open ${name} in the library`,
+        title: `Open ${name} in the panel`,
         'aria-label': `Open folder ${name}, ${count} ${count === 1 ? 'tab' : 'tabs'}`,
       },
       [
@@ -657,6 +867,10 @@
         el('span', { class: 'ct-folder-tile-count', text: `${count}` }),
       ],
     );
+    if (typeof folder.color === 'string' && /^#[0-9a-f]{6}$/i.test(folder.color)) {
+      tile.style.setProperty('--folder-accent', folder.color);
+    }
+    return tile;
   }
 
   function renderResults(items) {
@@ -689,6 +903,25 @@
 
     for (const item of items) {
       const title = String(item.title || 'Untitled page');
+      const metaChildren = [
+        el('span', { text: showFolder ? item.folderName || 'Unsorted' : timeAgo(item.createdAt) }),
+        document.createTextNode(' \u00b7 '),
+        el('span', { text: prettyUrl(item.url) }),
+      ];
+      // Reading status + Read Later markers (Task013) — never color-only.
+      if (item.readingStatus === 'in_progress' || item.readingStatus === 'completed') {
+        const reading = item.readingStatus === 'completed';
+        metaChildren.push(
+          document.createTextNode(' \u00b7 '),
+          el('span', {
+            class: `ct-status ct-status-${item.readingStatus}`,
+            text: reading ? '\u25cf READ' : '\u25d0 READING',
+          }),
+        );
+      }
+      if (item.readLater === true) {
+        metaChildren.push(document.createTextNode(' \u00b7 '), el('span', { class: 'ct-later', text: 'LATER' }));
+      }
       const main = el('button', {
         class: 'ct-item-main',
         type: 'button',
@@ -697,11 +930,7 @@
         title: `${title}\n${item.url}`,
       }, [
         el('span', { class: 'ct-item-title', text: title }),
-        el('span', { class: 'ct-item-meta' }, [
-          el('span', { text: showFolder ? item.folderName || 'Unsorted' : timeAgo(item.createdAt) }),
-          document.createTextNode(' \u00b7 '),
-          el('span', { text: prettyUrl(item.url) }),
-        ]),
+        el('span', { class: 'ct-item-meta' }, metaChildren),
       ]);
 
       const isFavorite = item.favorite === true;
@@ -828,7 +1057,10 @@
 
   async function refreshSnapshot() {
     try {
-      const response = await send({ type: MSG.PANEL_SNAPSHOT });
+      const response = await send({
+        type: MSG.PANEL_SNAPSHOT,
+        payload: state.folderId ? { folderId: state.folderId } : undefined,
+      });
       if (response?.ok && response.data) {
         state.snapshot = response.data;
         renderVault();
@@ -891,9 +1123,23 @@
       void send({ type: MSG.OPEN_LIBRARY, payload: { q: state.page?.url || '' } });
       return;
     }
-    if (action === 'open-folder') {
+    if (action === 'open-folder' || action === 'enter-folder') {
+      // Drill down inside the panel; the path bar offers the library link.
+      void drillTo(target.getAttribute('data-folder-id') || '');
+      return;
+    }
+    if (action === 'folder-up') {
+      void drillTo(null);
+      return;
+    }
+    if (action === 'folder-crumb') {
+      void drillTo(target.getAttribute('data-folder-id') || '');
+      return;
+    }
+    if (action === 'open-folder-library') {
       const folderId = target.getAttribute('data-folder-id') || '';
-      void send({ type: MSG.OPEN_LIBRARY, payload: { folderId, view: 'folder' } });
+      if (folderId) void send({ type: MSG.OPEN_LIBRARY, payload: { folderId, view: 'folder' } });
+      else void send({ type: MSG.OPEN_LIBRARY, payload: { view: 'folders' } });
       return;
     }
     if (action === 'open-item') {

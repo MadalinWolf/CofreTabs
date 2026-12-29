@@ -93,15 +93,21 @@ test('rejects invalid JSON with a clear code', () => {
   assert.throws(() => parseBackupText(''), (error) => error.code === 'INVALID_JSON');
 });
 
-test('rejects newer schema versions', () => {
+test('rejects newer schema versions and accepts legacy v1 files', () => {
   assert.throws(
-    () => normalizeBackupData({ ...sampleBackup(), schemaVersion: 2 }),
+    () => normalizeBackupData({ ...sampleBackup(), schemaVersion: BACKUP_SCHEMA_VERSION + 1 }),
     (error) => error.code === 'INCOMPATIBLE_SCHEMA',
   );
   assert.throws(
     () => normalizeBackupData({ ...sampleBackup(), schemaVersion: '1' }),
     (error) => error.code === 'INVALID_SCHEMA',
   );
+  // Legacy schema v1 (no tags/smartFolders/hierarchy fields) still imports.
+  const legacy = normalizeBackupData({ ...sampleBackup(), schemaVersion: 1 });
+  assert.equal(legacy.folders.length, sampleBackup().folders.length);
+  assert.deepEqual(legacy.tags, []);
+  assert.deepEqual(legacy.smartFolders, []);
+  assert.equal(legacy.folders[0].parentId, null);
 });
 
 test('rejects invalid tab URLs and reports the row', () => {

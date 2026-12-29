@@ -4,9 +4,126 @@ All notable changes to CofreTabs are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 29 December 2026
 
-No changes yet.
+### Added
+
+- **Accent colors (per theme):** eight presets, a custom color picker, a
+  validated HEX input, live status feedback and a Reset control. Accents are
+  stored independently per theme and applied to primary buttons, links, focus
+  rings, selected navigation and highlights with derived shades that preserve
+  WCAG AA contrast. Semantic colors (error/warn/success) are untouched.
+- **Theme preview chips:** a compact visual preview for all seven themes in
+  the sidebar, selectable directly, alongside the existing accessible selector.
+- **Folder customization:** per-folder color (accessible palette + custom
+  HEX), emoji icon presets and a validated custom emoji input, integrated into
+  the existing folder create/edit dialog. Applied across sidebar, cards, tab
+  tags, menus and the injected panel; persisted with the folder and included
+  in JSON backup/restore. Legacy folders and backups are unaffected.
+- **Grid view:** a card grid alternative to the list view for saved links,
+  reusing the same row actions and rendering helpers.
+- **Density modes:** Comfortable (default, unchanged) and Compact for the
+  library, with a matching compact mode in the injected panel.
+
+- **Nested folders:** folders can live inside other folders (up to 6 levels)
+  with parent selection in the folder dialog, an expandable persisted sidebar
+  tree, breadcrumb navigation, subfolder blocks in folder views, cycle/depth
+  guards, and panel drill-down with a path bar. Folder deletion is
+  non-destructive: direct tabs go to recoverable Trash, subfolders are lifted
+  to the deleted folder's parent, and the whole operation is undoable.
+- **Tags:** multi-tag assignment per page with a dedicated store, id-based
+  associations (renames keep every link), sidebar management with counts and
+  inline rename/delete, suggestions in the edit dialog, compact chips in
+  Grid/List rows, search (`tag:name`) and filter integration, bulk
+  assign/remove, and tag-delete undo.
+- **Drag & drop organization:** drag pages into/between folders, drag folders
+  into other folders or back to the root, and reorder pages/folders manually
+  with a new **Manual order** sort. Valid/invalid drop indicators plus
+  keyboard-accessible MOVE menus, Parent select and ↑/↓ buttons everywhere.
+- **Multiple selection & bulk actions:** checkboxes with Ctrl/Cmd and
+  Shift-range selection, Escape to clear, an "all results" scope selector and
+  a contextual toolbar for move, tag/untag, status, favorites, Read Later,
+  open (with confirmation and a 25-tab cap), Trash/Restore and acknowledged
+  permanent deletion — all as single transactions with grouped undo.
+- **Pinned folders:** pin/unpin from any folder representation, a compact
+  sidebar section and panel chips, manual pin order, stored as references on
+  the folder record (no duplicate rows).
+- **Smart folders:** seven built-ins (Recently Saved, Recently Opened, Never
+  Opened, Untagged, Forgotten, With Notes, Read Later) plus a custom rule
+  builder with structured, validated conditions (folder, domain, tag,
+  favorite, status, Read Later, notes, dates, text) combined with AND/OR —
+  never evaluated as code. Open-history metadata (`lastOpenedAt`,
+  `openedCount`) is local-only and tracks only pages opened through CofreTabs.
+- **Read Later & reading status:** Unread/In progress/Completed with
+  glyph+word indicators, an independent Read Later flag, row/pill/dialog/
+  bulk controls, and no automatic completion on open.
+- **Undo:** session-scoped bounded undo stack surfaced as “action — UNDO”
+  toasts for trash/move/favorite/status/later/pin/reorder/tag/folder/smart
+  and bulk operations, with honest failure messages; permanent deletion stays
+  explicitly non-undoable.
+- **Advanced search & visual filters:** documented query syntax
+  (`tag:`, `domain:`, `folder:`, `is:`, `status:`, `has:`, `saved:`,
+  `opened:`, quoted values) with graceful plain-text fallback, removable
+  filter chips with Clear All, and one shared filter predicate used by
+  search, chips and smart folders so Grid/List/smart results always agree.
+- **Graphical folder icons:** a curated, whitelisted collection of 20 local
+  SVG icons (default, dev, work, gaming, education, shopping, music, movies,
+  photo, art, travel, fitness, finance, books, tools, personal, research,
+  documents, entertainment, favorites) selectable alongside emoji and the
+  default glyph, rendered only from validated ids and included in backups.
+- **Folder Grid/List views:** the folders view now honors the Grid/List
+  toggle with full support for nesting, customization, pins, actions and
+  accessible reordering controls.
+- **Organizer documentation:** `docs/ORGANIZATION.md` records hierarchy,
+  ordering, smart-folder, search, undo and migration semantics; a combined
+  owner checklist lives at `docs/MANUAL-ACCEPTANCE-CHECKLIST.md`.
+
+### Fixed
+
+- **Theme synchronization divergence:** startup reconciliation now pushes
+  fresh local preferences to the vault mirror (never stale in-memory state)
+  and the service-worker round trip has a timeout with a direct-write
+  fallback, so the panel can no longer miss a theme/accent/density change.
+- **Folder creation:** the New Folder button referenced a function that did
+  not exist; creating folders from the sidebar or folders view now works and
+  is covered by automated checks.
+- A module-initialization error that could prevent the library from loading
+  after the accent feature was introduced (temporal dead zone).
+- **List-row layout with selection:** the row grid kept its original
+  three-column template after the selection checkbox was added, pushing the
+  title/actions into the wrong columns; the row now defines all four columns
+  explicitly and the action group fits on one line again.
+- **Schema v1→v2 upgrade:** the guarded `tags` migration now writes its meta
+  bookkeeping through the versionchange transaction (`event.target
+  .transaction`), which fails on IndexedDB implementations that do not expose
+  `db.objectStore()` during `upgradeneeded`; covered by a legacy-database
+  migration test.
+- **Advanced search parsing:** malformed or unknown filter values (bad
+  dates, unknown `is:`/`status:` keywords) now fall back to plain text
+  instead of being silently swallowed, and folder filters resolve correctly
+  against the folder index.
+
+### Changed
+
+- Backup files now use **schema v2** (hierarchy, ordering, pins, icons, tags
+  and associations, reading metadata, smart-folder definitions, appearance
+  snapshot). v1 files still import unchanged; newer files are rejected by
+  older builds with an explicit `INCOMPATIBLE_SCHEMA` message instead of
+  silently dropping data.
+- The IndexedDB schema moved to **v2** with a single additive, guarded,
+  idempotent migration (the `tags` store). No existing rows are rewritten.
+- The injected panel's folder tiles now drill down inside the panel (path
+  bar + up control + library link) instead of always jumping to the library.
+
+### Notes
+
+- No new permissions, network requests, dependencies or telemetry; open
+  history is written only for pages opened through CofreTabs and never reads
+  browser history.
+- Storage schema additions are optional fields with safe defaults; legacy
+  records and backups remain fully supported (see `docs/ORGANIZATION.md`).
+- Owner acceptance for both updates is tracked in
+  `docs/MANUAL-ACCEPTANCE-CHECKLIST.md`; nothing here is released yet.
 
 ## [1.2.0] — 28 December 2026
 
@@ -132,7 +249,8 @@ No changes yet.
 - Not published to GitHub or the Chrome Web Store; website not deployed.
 - Donation URL not configured (`TODO: ADD DONATION LINK`).
 
-[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MadalinWolf/CofreTabs/compare/49958da6d0c971ea819c034650cf3a5d2caebfde...v1.1.0
 [1.0.0]: https://github.com/MadalinWolf/CofreTabs/tree/49958da6d0c971ea819c034650cf3a5d2caebfde
