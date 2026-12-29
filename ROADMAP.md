@@ -429,10 +429,13 @@ above; no individual historical test results are inferred beyond this report.
         + SHA-256 (version bumped to **1.4.0** on owner instruction for the
         three-phase release).
 
-**Batch status: complete and released as v1.4.0** (commit + tag + GitHub
-Release published under explicit owner instruction on 29 December 2026).
-Manual owner acceptance of Tasks 017–027 remains pending
-(`docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md`).
+**Batch status: complete and released as v1.4.0** (commit `48ee114` + tag
+`v1.4.0` + GitHub Release published under explicit owner instruction on
+29 December 2026). **Owner approval of the delivery and publication
+recorded 29 December 2026** ("yes i approve everything — push and commit,
+github and website"). The per-item manual checklist in
+`docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md` stays available for the owner's
+detailed test report.
 
 ## Future tasks
 
