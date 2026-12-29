@@ -21,7 +21,9 @@ import { createZip, listZipEntries } from './lib/zip.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_DIST = resolve(ROOT, 'dist');
 const DEFAULT_RELEASE = resolve(ROOT, 'release');
-const RELEASE_NOTES = resolve(ROOT, 'docs/RELEASE-NOTES-v1.0.0.md');
+// Per-version notes: docs/RELEASE-NOTES-v{version}.md (optional — the
+// changelog remains the source of truth when a file is missing).
+const releaseNotesFor = (version) => resolve(ROOT, `docs/RELEASE-NOTES-v${version}.md`);
 
 async function collectFiles(directory, base = directory, results = []) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -89,9 +91,10 @@ export async function packageRelease({ distDir = DEFAULT_DIST, zipPath, releaseD
 
   let notesPath = null;
   try {
-    await stat(RELEASE_NOTES);
+    const notesFile = releaseNotesFor(version);
+    await stat(notesFile);
     notesPath = join(release, `RELEASE-NOTES-v${version}.md`);
-    await copyFile(RELEASE_NOTES, notesPath);
+    await copyFile(notesFile, notesPath);
   } catch {
     // Notes are optional; the changelog remains in the repository.
   }
