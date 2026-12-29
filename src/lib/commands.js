@@ -45,6 +45,11 @@ export const COMMANDS = Object.freeze([
   { id: 'import-backup', titleKey: 'cmd_import_backup', group: 'data', aliases: ['restore backup'] },
   // Undo
   { id: 'undo', titleKey: 'cmd_undo', group: 'data', aliases: ['revert', 'last action'] },
+  // Private Vault (Task 035/037) — the ghost command opens the PROMPT only,
+  // never content; concealment preference can hide it from suggestions.
+  { id: 'ghost', titleKey: 'cmd_ghost', group: 'settings', aliases: ['/ghost', 'ghost', 'private vault'] },
+  { id: 'lock-vault', titleKey: 'cmd_lock_vault', group: 'settings', aliases: ['emergency lock', 'lock vault'] },
+  { id: 'security', titleKey: 'cmd_security_settings', group: 'settings', aliases: ['privacy', 'security', 'vault settings'] },
 ]);
 
 /** Workspace-switch commands are generated dynamically from user data. */

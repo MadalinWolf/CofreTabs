@@ -56,14 +56,14 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="prompt" aria-hidden="true">madalinwolf@studio:~$ <span class="cursor">_</span></p>
-          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V1.4.0 — PRODUCTIVITY UPDATE</p>
+          <p class="eyebrow">LOCAL-ONLY TAB VAULT // V2.0.0 — PRIVATE VAULT UPDATE</p>
           <h1>Your tabs.<br>Your vault.<br><span class="accent">Your device.</span></h1>
-          <p class="lede">CofreTabs turns the tab you are reading into a permanent, searchable entry in a private vault — then goes further: save &amp; close in one press, capture whole windows as reusable sessions, group projects into workspaces, import your bookmarks, and run everything from a retro command palette. No account. No sync. No cloud.</p>
+          <p class="lede">CofreTabs turns the tab you are reading into a permanent, searchable entry in a private vault — then goes further: save &amp; close in one press, capture whole windows as reusable sessions, group projects into workspaces, import your bookmarks, and run everything from a retro command palette — with an optional master-password Private Vault for the pages you keep to yourself. No account. No sync. No cloud.</p>
           <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">Download v1.4.0</a>
+            <a class="button button-primary" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v2.0.0" rel="noopener">Download v2.0.0</a>
             <a class="button" href="#install">Install from source</a>
           </div>
-          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v1.4.0 published on GitHub Releases · 100% free · Not on the Chrome Web Store.</p>
+          <p class="status-line"><span class="dot" aria-hidden="true"></span> Status: v2.0.0 published on GitHub Releases · 100% free · Not on the Chrome Web Store.</p>
         </div>
 
         <div class="terminal-card" aria-label="CofreTabs panel preview">
@@ -106,7 +106,7 @@
     <!-- ================================================== WHAT'S NEW ==== -->
     <section class="section" id="new">
       <div class="wrap">
-        <p class="section-kicker">// 01 — WHAT'S NEW IN V1.4.0</p>
+        <p class="section-kicker">// 01 — WHAT'S NEW · V1.4.0 PRODUCTIVITY</p>
         <h2>The Productivity Update.</h2>
         <p class="section-lede">Version 1.4.0 adds eleven tasks of new capability on top of the approved Personalization and Organization phases — everything below ships in this release.</p>
 
@@ -306,6 +306,38 @@
       </div>
     </section>
 
+    <!-- ======================================== development preview ===== -->
+    <section class="section section-alt" id="preview">
+      <div class="wrap">
+        <p class="section-kicker">// NEW IN V2.0.0 — RELEASED 29 DECEMBER 2026</p>
+        <h2>Private Vault &amp; Ghost Mode.</h2>
+        <p class="section-lede">Shipped in <strong>v2.0.0</strong>: an optional encrypted vault for the pages you keep to yourself. Implemented, browser-verified and released — with an independent security review still pending. <a class="text-link" href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v2.0.0" rel="noopener">Download v2.0.0 →</a></p>
+        <div class="feature-grid">
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Master-password encryption</h3>
+            <p>Optionally protect individual pages and whole folder trees with AES-256-GCM envelope encryption keyed by a master password (PBKDF2, 1M iterations). Keys live only in memory while unlocked.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Locked placeholders</h3>
+            <p>Protected items stay visible as generic <span class="mono">[ LOCKED ]</span> rows — titles, URLs, notes and tags are ciphertext that ordinary search, statistics and the panel can never read.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Ghost Mode</h3>
+            <p>Conceal pages and folders from every ordinary surface — library, search, stats, palette, workspaces and trash — until you authenticate into the dedicated Ghost view. Emergency Lock clears all decrypted state in one press.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-index">NEW</span>
+            <h3>Recovery &amp; encrypted backups</h3>
+            <p>Optional recovery key, auto-lock, and complete backups that carry only encrypted private data — verified to decrypt before anything is written on restore.</p>
+          </article>
+        </div>
+        <p class="faint" style="margin-top:18px;">Honest scope: this protects against casual access while locked — not against malware, compromised devices or forensics. An independent security review has not been performed. Details: docs/SECURITY-ARCHITECTURE.md in the repository.</p>
+      </div>
+    </section>
+
     <!-- ==================================================== THEMES ====== -->
     <section class="section" id="themes">
       <div class="wrap">
@@ -333,6 +365,24 @@
         <p class="section-lede">Four development batches, each one tested, documented and released as a versioned GitHub Release with a checksummed zip.</p>
 
         <div class="timeline">
+          <article class="timeline-entry">
+            <div>
+              <span class="timeline-version">v2.0.0</span>
+              <p class="timeline-date">29 December 2026</p>
+              <h3>Private Vault &amp; Advanced Privacy</h3>
+            </div>
+            <div>
+              <p class="dim">// Tasks 028–054 — 258 automated tests</p>
+              <ul>
+                <li><strong>Private Vault</strong> — optional master-password encryption (AES-256-GCM, envelope keys), locked placeholders, auto-lock and Emergency Lock.</li>
+                <li><strong>Ghost Mode</strong> — pages and folders vanish from every ordinary surface until you authenticate into the private view.</li>
+                <li><strong>Recovery key + complete encrypted backups</strong> — decrypt-before-write restore, never plaintext private data.</li>
+                <li><strong>Privacy &amp; Security dashboard</strong>, backup reminders, secret access shortcuts (<span class="mono">alt+shift+g</span>, <span class="mono">/ghost</span>).</li>
+                <li>English + Spanish throughout; independent security review pending (documented honestly).</li>
+              </ul>
+            </div>
+          </article>
+
           <article class="timeline-entry">
             <div>
               <span class="timeline-version">v1.4.0</span>
@@ -478,14 +528,14 @@
           <h2>Load it yourself.</h2>
           <p class="section-lede">There is no store listing yet. The install path today is an unpacked build — either grab the zip from the GitHub Release or build from source.</p>
           <ol class="install-steps">
-            <li>Download <code>CofreTabs-v1.4.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">v1.4.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
+            <li>Download <code>CofreTabs-v2.0.0.zip</code> from the <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v2.0.0" rel="noopener">v2.0.0 release</a> and extract it (or clone the repo and run <code>npm install</code> + <code>npm run build</code>).</li>
             <li>Open <code>chrome://extensions</code>.</li>
             <li>Enable <strong>Developer mode</strong>.</li>
-            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v1.4.0/</code> folder (or <code>dist/</code> from a source build).</li>
+            <li>Choose <strong>Load unpacked</strong> and select the extracted <code>CofreTabs-v2.0.0/</code> folder (or <code>dist/</code> from a source build).</li>
           </ol>
           <p class="faint">Upgrading from an older version? Your data stays: schema upgrades are additive and non-destructive. Export a backup first if you want extra peace of mind.</p>
           <p class="faint">Chrome 102+, Edge, Brave, Vivaldi or Opera. Only http(s) pages can be saved.</p>
-          <p class="faint">Older builds stay available: <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0" rel="noopener">v1.3.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0" rel="noopener">v1.0.0</a></p>
+          <p class="faint">Older builds stay available: <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">v1.4.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0" rel="noopener">v1.3.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0" rel="noopener">v1.2.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0" rel="noopener">v1.1.0</a> · <a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0" rel="noopener">v1.0.0</a></p>
         </div>
         <div class="code-card">
           <div class="code-card-head">terminal // building from source</div>
@@ -493,7 +543,7 @@
 <span class="dim">$</span> cd CofreTabs
 <span class="dim">$</span> npm install
 <span class="dim">$</span> npm run build
-<span class="accent">Built CofreTabs v1.4.0 → dist/</span></code></pre>
+<span class="accent">Built CofreTabs v2.0.0 → dist/</span></code></pre>
         </div>
       </div>
     </section>
@@ -502,12 +552,12 @@
     <section class="section status-section">
       <div class="wrap">
         <p class="section-kicker">// 06 — RELEASE STATUS</p>
-        <h2>v1.4.0 is live on GitHub.</h2>
-        <p class="section-lede">CofreTabs v1.4.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and this page lives at madwolfstudios.com/projects/cofretabs.</p>
+        <h2>v2.0.0 is live on GitHub.</h2>
+        <p class="section-lede">CofreTabs v2.0.0 is published as a versioned GitHub Release with a checksummed zip. Install by downloading the release package and loading it unpacked. The Chrome Web Store submission is still pending, and this page lives at madwolfstudios.com/projects/cofretabs.</p>
         <dl class="status-table">
-          <div><dt>Source + tests</dt><dd class="ok">220/220 passing</dd></div>
-          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0" rel="noopener">v1.4.0 published</a></dd></div>
-          <div><dt>Package</dt><dd class="ok">CofreTabs-v1.4.0.zip (sha256 recorded)</dd></div>
+          <div><dt>Source + tests</dt><dd class="ok">258/258 passing</dd></div>
+          <div><dt>GitHub release</dt><dd class="ok"><a href="https://github.com/MadalinWolf/CofreTabs/releases/tag/v2.0.0" rel="noopener">v2.0.0 published</a></dd></div>
+          <div><dt>Package</dt><dd class="ok">CofreTabs-v2.0.0.zip (sha256 recorded)</dd></div>
           <div><dt>Languages</dt><dd class="ok">English · Español</dd></div>
           <div><dt>Chrome Web Store</dt><dd class="warn">Not submitted</dd></div>
           <div><dt>Website</dt><dd class="ok"><a href="https://madwolfstudios.com/projects/cofretabs" rel="noopener">madwolfstudios.com/projects/cofretabs</a></dd></div>

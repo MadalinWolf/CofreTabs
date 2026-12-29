@@ -1,4 +1,4 @@
-# Backup format (schema v3)
+# Backup format (schema v4)
 
 CofreTabs exports plain UTF-8 JSON. The file is created locally by the library
 page and downloaded through the browser; nothing is uploaded.
@@ -108,7 +108,7 @@ with `INCOMPATIBLE_SCHEMA` instead of being partially loaded.
 | Field | Required | Notes |
 | --- | --- | --- |
 | `format` | Recommended | If present, must be exactly `cofretabs-backup`. A missing value is tolerated for hand-written files. |
-| `schemaVersion` | **Yes** | Positive integer. Supported: **1, 2 and 3** (older files import with defaults for newer fields). Versions greater than 3 are rejected with `INCOMPATIBLE_SCHEMA`. |
+| `schemaVersion` | **Yes** | Positive integer. Supported: **1, 2, 3 and 4** (older files import with defaults for newer fields). Versions greater than 4 are rejected with `INCOMPATIBLE_SCHEMA`. |
 | `app` | No | Informational only; ignored on import. |
 | `exportedAt` | No | Informational ISO string; stored in import metadata only. |
 | `counts` | No | Informational; recomputed on import. |
@@ -194,6 +194,36 @@ URL snapshots only — no cookies, credentials or page state.
 `language`, `shortcuts` and `activity` follow the appearance rule: a
 **replace** import restores them, a **merge** import only fills keys that are
 not set yet, so importing can never silently rewrite current preferences.
+
+## Private Vault fields (v4)
+
+A **complete backup** carries an optional top-level `privateVault` section.
+An **ordinary backup omits it entirely** (protected records are never
+exported as ordinary rows, and never as plaintext).
+
+```jsonc
+"privateVault": {
+  "config": { /* vault crypto config: v, kdf {name,iterations,salt}, wrap {alg,iv,ct}, recovery?, createdAt, prefs */ },
+  "tabs":    [ /* protected page rows: scrubbed plaintext + { privacy, encrypted:{v,alg,iv,ct} } */ ],
+  "folders": [ /* protected folder rows, same shape */ ]
+}
+```
+
+Rules:
+
+- `config.kdf.iterations` is validated against hard bounds (500k–10M)
+  **before** any derivation (malicious backups cannot cause KDF DoS).
+- Every protected row must have `privacy: locked|ghost` and a
+  structurally valid ciphertext record — anything else rejects the file.
+- No plaintext master password, plaintext vault key or recovery secret is
+  ever included.
+- **Import policy:** the restore flow must prove the section decrypts
+  (password unlock + sample-row decrypt) *before* writing anything. When
+  the incoming `config` differs from the local vault, `merge` is refused
+  with `PRIVATE_POLICY` (ciphertext under unknown keys is never mixed);
+  only an explicit `replace` adopts the incoming vault. An ordinary
+  (no-`privateVault`) replace import never deletes local protected rows.
+- v1–v3 files (no `privateVault`) import unchanged.
 
 ## Tab fields
 

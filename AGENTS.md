@@ -121,5 +121,46 @@ The official and permanent developer identity is **MadalinWolf**.
   they load the built `dist/` unpacked in a disposable Playwright Chromium
   profile with demo data only. The shipped manifest must never gain capture
   patches (`host_permissions` is added to the copy only).
+
+## Architecture notes (Private Vault + Advanced Privacy, Tasks 028–054)
+
+- **Trusted key-holding context:** `src/lib/private-vault.js` is imported
+  ONLY by the library page. The service worker and content scripts have no
+  code path to keys or decrypted private data; the panel receives scrubbed
+  normal records and locked placeholders only. Sessions are in-memory and
+  fail closed (page close / browser restart / lock / auto-lock).
+- **Crypto:** `src/lib/vault-crypto.js` — AES-256-GCM, PBKDF2-HMAC-SHA-256
+  (1,000,000 iterations, bounds 500k–10M on read), envelope encryption with
+  a non-extractable session DEK, per-record AAD (`ctf:v1:<purpose>:<id>`),
+  Crockford-base32 recovery keys with checksum. Never persist keys.
+- **Privacy levels:** `privacy: 'normal'|'locked'|'ghost'` on tabs/folders.
+  Ordinary reads filter at the storage layer (`inPrivacyScope`); GHOST is
+  excluded everywhere ordinary (I-GHOST). LOCKED renders as a generic
+  placeholder (`isLockedPlaceholder` in the library).
+- **Transitions:** `vault.applyPrivacyChanges()` is the ONLY way privacy
+  changes are written — one transaction, whitelisted scrub/restore fields,
+  workspace-ref strip/restore (I-TRANSACTION). Encrypt → decrypt-verify →
+  commit happens in the orchestrator (library) with generation checks
+  (I-LOCK via `assertGen`).
+- **Backups:** schema **v4** — ordinary backups contain normal rows only;
+  complete backups add `privateVault { config, tabs, folders }` (ciphertext
+  + wrappers, never plaintext). Restore proves decryptability BEFORE any
+  write; a differing vault config refuses merge (`PRIVATE_POLICY`) and
+  requires explicit replace (I-RESTORE).
+- **Duplicate detection:** protected records keep no plaintext `urlKey`
+  and are skipped by `findByUrl` — saving a protected URL creates a normal
+  copy; never an oracle (I-ORACLE). No URL hashes anywhere.
+- **Shortcut anchor:** `normalizeShortcut` accepts Ctrl OR Alt; reserved
+  table includes Chrome's `ctrl+shift+h/j/u`. Ghost = `alt+shift+g`,
+  Emergency Lock = `alt+shift+l`.
+- **Palette save targeting:** one unambiguous candidate outside the
+  library window is used directly; multiple candidates open an explicit
+  picker — never a heuristic close (Task 053).
+- **i18n:** all new UI has en/es parity (test-enforced); dynamic keys use
+  `tn()` plural forms (e.g. `multi_count_one/_other`).
+- **Versioning:** local test build is `2.0.0`; NO tag/release/deploy
+  without explicit owner approval. Security docs:
+  `docs/SECURITY-ARCHITECTURE.md`, `PRIVATE-VAULT.md`, `GHOST-MODE.md`,
+  `RECOVERY.md`, `SECURITY-VERIFICATION.md`.
 - Run `npm test` (full suite), `npm run build` and `npm run package` before
   declaring work complete; report only executed results.

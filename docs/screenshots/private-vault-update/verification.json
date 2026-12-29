@@ -1,0 +1,107 @@
+{
+  "shots": [
+    "01-vault-setup.png",
+    "02-recovery-key.png",
+    "03-protect-dialog.png",
+    "04-locked-placeholder.png",
+    "05-locked-sidebar.png",
+    "06-unlock-wrong-password.png",
+    "07-ghost-view-empty.png",
+    "08-normal-library-concealed.png",
+    "09-ghost-view.png",
+    "10-security-dashboard.png",
+    "11-security-dashboard-spanish.png",
+    "12-after-emergency-lock.png",
+    "13-ghost-view-porcelain.png",
+    "final:14-library-midnight-locked.png",
+    "15-responsive-768-spanish.png",
+    "16-permission-denied.png",
+    "final:01-final-overview.png",
+    "final:02-command-palette.png",
+    "final:03-folders-view.png",
+    "final:04-statistics.png",
+    "final:05-sessions.png"
+  ],
+  "checks": {
+    "webauthn": {
+      "hasPublicKeyCredential": true,
+      "platformAvailable": true,
+      "credProps": false,
+      "createResult": "timeout: no authenticator UI available",
+      "origin": "chrome-extension://icljcbdcapifgoinoadgapocojdccnpl"
+    },
+    "setupStrength": "Strong",
+    "recoveryKeyShown": "8HV3-12KG-XG48-MCNJ-FY3B-W8XY-X1QB-1D54",
+    "unlockedState": {
+      "badge": "[ OPEN ]",
+      "ghostNavHidden": false,
+      "completeBtn": true
+    },
+    "protectButton": "PROTECT…",
+    "lockedPlaceholder": {
+      "lockedCount": 1,
+      "hasSecretUrl": false
+    },
+    "wrongPassword": "Incorrect password.",
+    "ghostConcealed": {
+      "statementVisible": false,
+      "bankVisible": false,
+      "ghostNavHidden": false,
+      "ghostCount": ""
+    },
+    "ghostView": {
+      "banner": "GHOST MODE",
+      "rows": 1,
+      "statementVisible": true,
+      "emergencyLock": true,
+      "folderChips": 2
+    },
+    "dashboard": {
+      "state": "Unlocked",
+      "autolock": "15",
+      "autolockOptions": 6,
+      "reminderOptions": 4,
+      "backupState": "No backup has been exported from this device yet.",
+      "emergencyEnabled": true
+    },
+    "completeBackupBtn": {
+      "visible": true,
+      "label": "EXPORT COMPLETE BACKUP"
+    },
+    "spanishDashboard": {
+      "lang": "es",
+      "title": "PRIVACIDAD Y SEGURIDAD",
+      "state": "Desbloqueado"
+    },
+    "emergencyLock": {
+      "view": false,
+      "badge": "[ LOCKED ]",
+      "toast": "Emergency Lock — private content cleared from this window.",
+      "ghostNavHidden": true,
+      "statementVisible": false
+    },
+    "responsive": {
+      "noOverflow": true,
+      "scrollWidth": 768,
+      "innerWidth": 768
+    },
+    "permissionDeniedMocked": {
+      "promptVisible": true,
+      "bodyHidden": true,
+      "deniedNoteShown": true,
+      "containsStillFalse": false
+    }
+  },
+  "perf": {
+    "unlockMs": 199,
+    "encryptMs": 0.328,
+    "decryptMs": 0.304,
+    "emergencyLockMs": 0,
+    "getLibraryMs": 1,
+    "getStatsMs": 1,
+    "completeBackupMs": 3,
+    "completeBackupTabs": 5,
+    "ordinaryBackupMs": 2
+  },
+  "consoleErrors": []
+}

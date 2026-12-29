@@ -37,16 +37,16 @@ Everything lives in IndexedDB inside your browser profile. There is no backend, 
 
 ### 📥 Downloads
 
-**CofreTabs v1.4.0 is available for free!**
+**CofreTabs v2.0.0 is available for free!**
 
 Choose whichever platform you prefer. Both provide the same free browser extension, with no premium features, subscriptions, or hidden costs.
 
 | Platform | Availability | Get it |
 |:--|:--|:--|
-| 💾 GitHub Releases | ✅ v1.4.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
+| 💾 GitHub Releases | ✅ v2.0.0 Available | [Download from GitHub](https://github.com/MadalinWolf/CofreTabs/releases/latest) |
 | 🛍️ Gumroad | ✅ Available · Pay What You Want | [Download Free on Gumroad](https://madalinwolf.gumroad.com/l/cofretabs) |
 
-**Older versions stay available:** [v1.3.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) · [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
+**Older versions stay available:** [v1.4.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0) · [v1.3.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) · [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0)
 
 **💚 Want to support development?** Gumroad lets you choose your own contribution, including **€0**. You can download CofreTabs completely free, or contribute any amount you wish.
 
@@ -54,7 +54,7 @@ Choose whichever platform you prefer. Both provide the same free browser extensi
 
 For the latest updates and source code, visit the [GitHub repository](https://github.com/MadalinWolf/CofreTabs).
 
-**Current version:** `1.4.0`
+**Current version:** `2.0.0`
 
 **Browser compatibility:** Chrome 102+, Microsoft Edge 102+, Brave, Vivaldi, and Opera (Chromium-based browsers supporting Manifest V3).
 
@@ -201,6 +201,20 @@ Press **Ctrl+Shift+K** (or the topbar button) for the retro command palette: fuz
 ### 📊 Local Statistics
 
 A **STATS** dashboard with summary cards, reading-status distribution, top domains, largest folders and local activity — opened via CofreTabs, never-opened vs unknown history, session and import counters. Everything is derived from your own records on your own device; optional counters can be reset without touching any data.
+
+### 🔐 Private Vault & Ghost Mode *(new in v2.0.0 — independent security review pending)*
+
+Optionally encrypt individual pages and whole folder trees with a master
+password (AES-256-GCM, envelope encryption). **LOCKED** items stay visible
+as generic placeholders while their titles, URLs, notes and tags are
+ciphertext; **GHOST** items vanish from every ordinary surface — library,
+search, statistics, palette, workspaces, panel and trash — until you
+authenticate into the dedicated Ghost view. Includes auto-lock, Emergency
+Lock, an optional recovery key, complete encrypted backups with a
+decrypt-before-write restore, and a Privacy & Security dashboard. See
+`docs/SECURITY-ARCHITECTURE.md` for the honest threat model: this
+protects against casual access while locked — not against malware or a
+compromised device.
 
 ### 🌐 English & Español
 
@@ -509,17 +523,17 @@ The store listings are not currently published. Use the manual installation inst
 
 ## 📦 Release Status
 
-**Version in the source manifest and package metadata: `1.4.0`.**
+**Version in the source manifest and package metadata: `2.0.0`.**
 
 | Item | Status |
 |:--|:--|
 | Source repository | ✅ Public |
-| Current version | `1.4.0` |
+| Current version | `2.0.0` |
 | Price | ✅ Free (donations optional) |
 | Chrome Web Store | Not published |
 | Microsoft Edge Add-ons | Not published |
-| GitHub Releases | ✅ [CofreTabs v1.4.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0) |
-| Previous releases | [v1.3.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) · [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
+| GitHub Releases | ✅ [CofreTabs v2.0.0 — View release](https://github.com/MadalinWolf/CofreTabs/releases/tag/v2.0.0) |
+| Previous releases | [v1.4.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.4.0) · [v1.3.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.3.0) · [v1.2.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.2.0) · [v1.1.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.1.0) · [v1.0.0](https://github.com/MadalinWolf/CofreTabs/releases/tag/v1.0.0) |
 
 Store listing copy and submission preparation are documented in [`docs/STORE.md`](docs/STORE.md) and [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md).
 

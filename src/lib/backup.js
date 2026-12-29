@@ -23,14 +23,14 @@ import { normalizeFolderColor, normalizeFolderEmoji, normalizeFolderIcon } from 
 import { normalizeTagName, sanitizeHierarchy, validateSmartDefinition, READING_STATUSES } from './organize.js';
 import { normalizeAccentMap, DENSITIES } from './appearance.js';
 import { normalizeTheme } from './theme.js';
+import { validateVaultConfig } from './vault-crypto.js';
 import {
   MAX_SESSION_ENTRIES,
   normalizeSessionInput,
   validateShortcutMap,
 } from './productivity.js';
 
-export const BACKUP_FORMAT = 'cofretabs-backup';
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_FORMAT = 'cofretabs-backup';export const BACKUP_SCHEMA_VERSION = 4;
 export const MAX_IMPORT_TABS = 100_000;
 export const MAX_IMPORT_FOLDERS = 10_000;
 export const MAX_IMPORT_TAGS = 5_000;
@@ -60,6 +60,37 @@ function optionalTimestamp(value) {
  * Build a portable backup object from database records.
  * Includes trashed entries so a restore is a complete restore.
  */
+/** Validates the vault config carried by a complete backup (throws). */
+function sanitizePrivateConfig(config) {
+  try {
+    validateVaultConfig(config);
+  } catch (error) {
+    throw new BackupError('INVALID_BACKUP', `Private Vault configuration is not valid: ${error.message}`);
+  }
+  return config;
+}
+
+/** Structural check for an encrypted row inside a backup. */
+function sanitizeProtectedRow(row, kind) {
+  const bad = (msg) => {
+    throw new BackupError('INVALID_BACKUP', msg);
+  };
+  if (kind !== 'tab' && kind !== 'folder') bad('The backup contains an invalid protected record.');
+  if (!row || typeof row !== 'object' || typeof row.id !== 'string' || !row.id) {
+    bad('The backup contains an invalid protected record.');
+  }
+  if (row.privacy !== 'locked' && row.privacy !== 'ghost') {
+    bad('The backup contains a protected record without a privacy level.');
+  }
+  const enc = row.encrypted;
+  if (!enc || enc.v !== 1 || enc.alg !== 'A256GCM' || typeof enc.iv !== 'string' || typeof enc.ct !== 'string') {
+    bad('The backup contains a malformed encrypted record.');
+  }
+  if (kind === 'tab' && typeof row.url !== 'string') bad('The backup contains an invalid protected page.');
+  if (kind === 'folder' && typeof row.name !== 'string') bad('The backup contains an invalid protected folder.');
+  return { ...row };
+}
+
 export function buildBackup({
   folders,
   tabs,
@@ -67,6 +98,7 @@ export function buildBackup({
   smartFolders = [],
   workspaces = [],
   sessions = [],
+  privateVault = null,
   language = 'auto',
   shortcuts = {},
   activity = {},
@@ -169,6 +201,21 @@ export function buildBackup({
       createdAt: safeTimestamp(session.createdAt, Date.now()),
       updatedAt: safeTimestamp(session.updatedAt, Date.now()),
     })),
+    // Encrypted Private Vault section (Task 039): ciphertext + key wrappers
+    // ONLY — never plaintext private records, passwords or vault keys.
+    ...(privateVault && typeof privateVault === 'object'
+      ? {
+          privateVault: {
+            config: sanitizePrivateConfig(privateVault.config),
+            tabs: (Array.isArray(privateVault.tabs) ? privateVault.tabs : [])
+              .slice(0, MAX_IMPORT_TABS)
+              .map((row) => sanitizeProtectedRow(row, 'tab')),
+            folders: (Array.isArray(privateVault.folders) ? privateVault.folders : [])
+              .slice(0, MAX_IMPORT_FOLDERS)
+              .map((row) => sanitizeProtectedRow(row, 'folder')),
+          },
+        }
+      : {}),
     tabs: tabList.map((entry) => ({
       id: entry.id,
       title: entry.title,
@@ -532,6 +579,30 @@ export function normalizeBackupData(input) {
         )
       : {};
 
+  // ---- Private Vault section (Task 039): structural validation only;
+  // decryptability is proven by the restore flow's authenticated pre-flight.
+  let privateVault = null;
+  if (input.privateVault !== undefined && input.privateVault !== null) {
+    const raw = input.privateVault;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new BackupError('INVALID_BACKUP', 'The backup privateVault field is not an object.');
+    }
+    sanitizePrivateConfig(raw.config);
+    const privTabs = raw.tabs === undefined ? [] : raw.tabs;
+    const privFolders = raw.folders === undefined ? [] : raw.folders;
+    if (!Array.isArray(privTabs) || !Array.isArray(privFolders)) {
+      throw new BackupError('INVALID_BACKUP', 'The backup privateVault records are not arrays.');
+    }
+    if (privTabs.length > MAX_IMPORT_TABS || privFolders.length > MAX_IMPORT_FOLDERS) {
+      throw new BackupError('INVALID_BACKUP', 'The backup contains too many protected records.');
+    }
+    privateVault = {
+      config: raw.config,
+      tabs: privTabs.map((row) => sanitizeProtectedRow(row, 'tab')),
+      folders: privFolders.map((row) => sanitizeProtectedRow(row, 'folder')),
+    };
+  }
+
   return {
     folders,
     tabs,
@@ -539,6 +610,7 @@ export function normalizeBackupData(input) {
     smartFolders,
     workspaces,
     sessions,
+    privateVault,
     language,
     shortcuts,
     activity,

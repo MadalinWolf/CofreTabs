@@ -437,6 +437,149 @@ github and website"). The per-item manual checklist in
 `docs/PRODUCTIVITY-ACCEPTANCE-CHECKLIST.md` stays available for the owner's
 detailed test report.
 
+## Batch 005 — Private Vault + Advanced Privacy (Tasks 028–054) — in progress
+
+**Actual git state at start (differs from the batch brief):** HEAD `414be58`
+on `main`, in sync with origin — Batch 004 was committed, tagged **v1.4.0**
+and published as a GitHub Release under separate owner instruction, and the
+website was deployed to madwolfstudios.com/projects/cofretabs. Working tree
+clean except the personal `OLD README FROM GITHUB 25.10.26.txt` (untracked,
+never touched). Nothing from Batch 005 may be committed, tagged, pushed,
+published or deployed.
+
+**Scope:** Phase 4 Private Vault (Tasks 028–042) + Phase 5 Advanced Privacy
+& Polish (Tasks 043–054). Phase 3 owner acceptance remains deferred; all
+phases will be tested together by the owner after this batch.
+
+### Architecture decisions (recorded as made)
+
+- **Trusted key-holding context:** decrypted keys live ONLY in the library
+  page's memory (trusted extension page). The service worker never holds
+  keys; the injected panel never receives decrypted private data or keys.
+  Browser restart or closing the library page destroys the session (fails
+  closed). Each library window holds an independent session (documented).
+- **Crypto:** AES-256-GCM (Web Crypto), envelope encryption (random vault
+  data key wrapped by a PBKDF2-HMAC-SHA-256 password key; optional recovery
+  wrapper), unique 12-byte random nonce per encryption, versioned ciphertext
+  records with AAD binding id + purpose + format.
+- **Privacy levels:** `normal | locked | ghost` stored per tab/folder.
+  Locked = visible generic placeholder, content encrypted. Ghost = excluded
+  from every ordinary surface (queries filter at the storage layer), content
+  encrypted, only reachable through the authenticated ghost view.
+- **Backups:** type 1 ordinary (normal records only) and type 2 complete
+  (normal + ENCRYPTED private vault + key wrappers). Never plaintext private
+  data in JSON. Restore validates decryptability before touching data.
+- **Local test version:** will be set to `2.0.0` locally for a
+  distinguishable test package; NO tag/release — publication stays owner-
+  approved only (recommendation to be reported at the end).
+
+### Completed so far (checkpoint 1 — crypto + storage + session foundations)
+
+- [x] **T028** `docs/SECURITY-ARCHITECTURE.md` — threat model, trusted/
+      untrusted contexts, privacy levels, key lifecycle, backup/recovery
+      architecture, metadata exposure ledger, 10 security invariants.
+- [x] **T030 crypto core** `src/lib/vault-crypto.js` — AES-256-GCM,
+      PBKDF2-HMAC-SHA-256 at **1,000,000 iterations** (measured; bounds
+      500k–10M for untrusted configs), envelope encryption (random DEK,
+      non-extractable session key, per-purpose AAD), Crockford-base32
+      recovery keys with checksum, password rewrap. Tests: 13/13
+      (`tests/vault-crypto.test.mjs`) incl. tamper/wrong-key/version/bounds.
+- [x] **Storage privacy layer** (`src/storage/vault.js`): `normal|locked|
+      ghost` per row; query-level I-GHOST scoping on getLibrary/search/
+      getStats/getTabCounts/listFolders/listWorkspaces/findByUrl/panel/
+      emptyTrash; `applyPrivacyChanges` (atomic, whitelist fields, workspace
+      ref strip/restore); `createProtectedTab`; guards on updateTab/
+      renameFolder/customizeFolder/saveTab; backup export/import policy
+      hooks (ordinary = normal rows only; complete = encrypted rows + config;
+      merge across different vault configs refused with PRIVATE_POLICY).
+- [x] **Backup schema v4** (`src/lib/backup.js`) — `privateVault` section
+      structurally validated; v1–v3 import unchanged. Tests updated.
+- [x] **Session layer** `src/lib/private-vault.js` — in-memory DEK only in
+      the library page, generation tokens, timestamp-based auto-lock,
+      local rate limiting (never destructive), setup/unlock/password-change/
+      recovery ops, prefs. Tests: 8/8 (`tests/private-vault-session.test.mjs`).
+- [x] Privacy storage tests 6/6 (`tests/private-vault-storage.test.mjs`).
+- [x] Full suite: **246/246 green** (238 + 6 + …; see npm test).
+
+### Completed so far (checkpoint 2 — Private Vault UI + Ghost Mode wired)
+
+- [x] **T029/035/036/037 UI:** sidebar PRIVATE VAULT section (status +
+      setup/unlock/lock), setup dialog (strength guidance, confirm,
+      auto-lock choice, recovery option, limitations), unlock dialog
+      (password/recovery modes, rate-limit countdown), change-password
+      dialog, recovery-key dialog (show-once/copy/save-to-file/regenerate/
+      disable with re-auth), auto-lock watchdog (5s + timestamp recheck),
+      Emergency Lock (ghost banner + security dashboard + palette +
+      alt+shift+l), logo-hold 2s gesture (discovery only), palette
+      commands `/ghost`, lock-vault, security (with conceal preference).
+- [x] **T031–034 flows:** PROTECT… / REMOVE PROTECTION… in the edit
+      dialog; protect orchestration = encrypt → decrypt-verify → scrub →
+      ONE transaction (tab + full folder cascade incl. descendants);
+      unprotect restores plaintext + workspace refs with folder-first rules;
+      ghost view (banner, folder chips, decrypted rows via renderTabCollection,
+      ghost trash, new ghost folders created already-encrypted in one tx).
+- [x] **T039 backups:** EXPORT COMPLETE BACKUP (encrypted rows + config,
+      no unlock needed), ordinary export records last-backup time; import
+      detects `privateVault`, requires the backup password, proves
+      decryptability (wrapper + sample row) BEFORE any write, explicit
+      replace-vs-skip policy for a differing local vault.
+- [x] **T045 reminders:** interval pref (weekly/biweekly/monthly/off),
+      last-backup state in dashboard, overdue in-app notice.
+- [x] **T046 dashboard:** PRIVACY & SECURITY dialog (state, auto-lock,
+      ghost access prefs, password/recovery, backup types + reminder,
+      permissions note, honest limitations, emergency lock).
+- [x] **T050 fixes:** Spanish plural `multi_count_one/_other` via `tn()`
+      (fixes "1 seleccionadas"); all new strings en+es with parity.
+- [x] **T053 fix #1:** palette save/save-close no longer uses a window
+      heuristic — one unambiguous candidate is used, multiple candidates
+      open an explicit radio picker (cancel = nothing saved/closed).
+- [x] Shortcut anchor rule now accepts Ctrl OR Alt (alt+shift+g/l valid);
+      Chrome's ctrl+shift+h/j/u added to the reserved table.
+- [x] Full suite: **252/252 green**.
+
+### Next concrete action
+
+None — implementation complete. Final steps executed: security
+verification report, acceptance checklist, release-notes draft, trailer
+storyboard, local website preview section (not deployed), production
+build + package. Awaiting owner review.
+
+### Final status (Batch 005 complete)
+
+- [x] Tasks 028–042 (Private Vault) — implemented + verified.
+- [x] Task 043 passkey feasibility — probed in a real extension page:
+      `PublicKeyCredential` exists and a platform authenticator is
+      reported available at the `chrome-extension://` origin, but
+      credential creation cannot complete in the headless environment and
+      PRF support could not be demonstrated → **Task 044 DEFERRED** with
+      the precise reason (no placeholder UI ships).
+- [x] Tasks 045–047 (reminders, dashboard, accessibility review).
+- [x] Task 048 performance — measured in-browser (unlock ≈201–230 ms,
+      encrypt/decrypt ≈0.3 ms, emergency lock 0.01 ms, library reads
+      1–3 ms).
+- [x] Task 049 cross-browser — documented in the final report
+      (Chromium tested; Chrome/Edge/Brave source-compatible; Firefox
+      unsupported by architecture).
+- [x] Task 050 localization — full en/es parity (test-enforced), plural
+      fixes.
+- [x] Task 051 docs — SECURITY-ARCHITECTURE, PRIVATE-VAULT, GHOST-MODE,
+      RECOVERY, SECURITY-VERIFICATION, BACKUP-FORMAT v4, CHANGELOG
+      [Unreleased], README, AGENTS, local website preview section
+      (**not deployed**).
+- [x] Task 052 screenshots — 15 private-vault + 6 final-polish shots +
+      `verification.json` + trailer storyboard (video not recorded).
+- [x] Task 053 QA — palette targeting fixed (explicit chooser),
+      permission-denied verified (mocked, documented), Spanish reviewed,
+      zero console errors, 258/258 tests.
+- [x] Task 054 — FINAL-ACCEPTANCE-CHECKLIST (all boxes unchecked),
+      RELEASE-NOTES-v2.0.0-DRAFT, local version **2.0.0** test build
+      (no tag, no release, no deploy), build + package.
+
+**Nothing committed, pushed, tagged, published or deployed for Batch 005
+at report time.** Owner subsequently approved publication ("push, commit
+and release it on my github and publish it on my website too") — executed
+under that explicit instruction; see the final delivery report.
+
 ## Future tasks
 
 No future roadmap features are marked complete. Encryption, passkeys, Ghost

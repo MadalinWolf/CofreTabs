@@ -34,6 +34,10 @@ export const SHORTCUT_ACTIONS = Object.freeze([
   { id: 'saveSession', scope: 'internal', configurable: true, default: 'ctrl+shift+y', labelKey: 'shortcut_save_session' },
   { id: 'undo', scope: 'internal', configurable: true, default: 'ctrl+shift+z', labelKey: 'shortcut_undo' },
   { id: 'switchWorkspace', scope: 'internal', configurable: true, default: 'ctrl+shift+i', labelKey: 'shortcut_switch_workspace' },
+  // Secret access + Emergency Lock (Tasks 035/037): these only ever open a
+  // prompt or lock the session — never protected content by themselves.
+  { id: 'ghost', scope: 'internal', configurable: true, default: 'alt+shift+g', labelKey: 'shortcut_ghost' },
+  { id: 'emergencyLock', scope: 'internal', configurable: true, default: 'alt+shift+l', labelKey: 'shortcut_emergency_lock' },
   { id: 'openLibrary', scope: 'global', configurable: false, default: null, labelKey: 'shortcut_open_library' },
 ]);
 
@@ -49,6 +53,8 @@ const RESERVED_COMBOS = new Set([
   'ctrl+y', 'ctrl+z',
   'ctrl+shift+b', 'ctrl+shift+n', 'ctrl+shift+o', 'ctrl+shift+p', 'ctrl+shift+t',
   'ctrl+shift+w',
+  // Chrome-specific dead keys: history, devtools, view-source family.
+  'ctrl+shift+h', 'ctrl+shift+j', 'ctrl+shift+u',
   'alt+d', 'alt+e', 'alt+f', 'alt+g', 'alt+h', 'alt+home', 'alt+left', 'alt+right',
   'alt+shift+f', 'alt+space', 'f1', 'f3', 'f5', 'f6', 'f7',
 ]);
@@ -73,7 +79,11 @@ export function normalizeShortcut(combo) {
       return null;
     }
   }
-  if (!key || !mods.has('ctrl')) return null; // always require Ctrl (page-safe anchor)
+  if (!key || (!mods.has('ctrl') && !mods.has('alt'))) {
+    // Page-safe anchor: a real modifier is required (Ctrl or Alt) so plain
+    // typing and bare Shift can never fire a shortcut.
+    return null;
+  }
   const order = ['ctrl', 'alt', 'shift'].filter((m) => mods.has(m));
   return [...order, key].join('+');
 }

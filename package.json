@@ -1,6 +1,6 @@
 {
   "name": "cofretabs",
-  "version": "1.4.0",
+  "version": "2.0.0",
   "private": true,
   "description": "A privacy-first, retro terminal vault for your browser tabs. Local only, no accounts, no cloud.",
   "type": "module",

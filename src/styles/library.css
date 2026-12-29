@@ -3210,3 +3210,150 @@ button {
   gap: 6px;
   align-items: center;
 }
+
+/* ============================ Private Vault UI (Batch 005) ============= */
+
+.vault-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vault-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.vault-badge.is-locked {
+  color: var(--warn);
+  border-color: var(--warn-border);
+}
+
+.vault-badge.is-open {
+  color: var(--green);
+  border-color: var(--green-2);
+}
+
+.pw-reveal {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.field:has(.pw-reveal) input {
+  padding-right: 64px;
+}
+
+#vault-strength.is-good { color: var(--green); }
+#vault-strength.is-weak { color: var(--warn); }
+
+/* Ghost view (Tasks 033/034) */
+.ghost-banner {
+  border: 1px solid var(--line-strong);
+  background: linear-gradient(180deg, var(--tint-faint), transparent);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 4px 0 14px;
+}
+
+.ghost-banner-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ghost-mark {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--green);
+  text-shadow: 0 0 12px var(--glow);
+}
+
+.ghost-sub {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.ghost-banner-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ghost-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ghost-folders {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ghost-chip {
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 10px;
+  color: var(--text-dim);
+  background: var(--tint-faint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.ghost-chip.is-active {
+  color: var(--green);
+  border-color: var(--green-2);
+  background: var(--tint-active);
+}
+
+.ghost-chip:focus-visible { outline: 1px solid var(--green); outline-offset: 1px; }
+
+.ghost-trash-head {
+  margin: 20px 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.btn.is-danger { /* protect dialog "remove protection" emphasis */ }
+#edit-protect.is-danger {
+  color: var(--error);
+  border-color: var(--danger-border);
+}
+
+/* Security dashboard fields */
+.dialog-security .field + .field {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+#security-state {
+  font-weight: 700;
+}
+
+/* Complete-backup + import private block */
+#import-private .field { margin-top: 8px; }
+
+/* Locked placeholder (Task 031) */
+.locked-title {
+  color: var(--warn);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: default;
+}

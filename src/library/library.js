@@ -46,6 +46,30 @@ import {
   validateShortcutMap,
   windowsThatWouldClose,
 } from '../lib/productivity.js';
+import {
+  AUTO_LOCK_OPTIONS,
+  DEFAULT_AUTO_LOCK_MINUTES,
+  assertGen,
+  assertSession,
+  changeMasterPassword,
+  checkAutoLock,
+  decryptPrivate,
+  disableRecoveryKey,
+  encryptPrivate,
+  getVaultPrefs,
+  getVaultStatus,
+  isUnlocked,
+  isVaultEnabled,
+  lockVault,
+  regenerateRecoveryKey,
+  setVaultPrefs,
+  setupPrivateVault,
+  touchActivity,
+  unlockWithPassword,
+  unlockWithRecoveryKey,
+} from '../lib/private-vault.js';
+import { VaultCryptoError, passwordStrength, validatePassword } from '../lib/vault-crypto.js';
+import { TAB_SCRUB, entryPrivacy } from '../storage/vault.js';
 import { applyTheme, normalizeTheme, persistTheme, readStoredTheme, resolveTheme, systemPrefersLight, toggleTheme } from '../lib/theme.js';
 import {
   ACCENT_STORAGE_KEY,
@@ -80,7 +104,7 @@ import {
 import { MSG } from '../lib/messages.js';
 
 const PAGE_SIZE = 200;
-const ALLOWED_VIEWS = new Set(['all', 'recent', 'folders', 'trash', 'folder', 'smart', 'sessions', 'stats']);
+const ALLOWED_VIEWS = new Set(['all', 'recent', 'folders', 'trash', 'folder', 'smart', 'sessions', 'stats', 'ghost']);
 const MAX_IMPORT_BYTES = 80 * 1024 * 1024;
 const THEME_META_KEY = 'theme';
 const DENSITY_META_KEY = 'density';
@@ -160,6 +184,22 @@ const state = {
   shortcuts: {},
   kbCapturing: null,
   kbCaptureError: null,
+  // Private Vault (Batch 005)
+  vaultStatus: null,
+  ghostItems: [],
+  ghostFolders: [],
+  ghostTrashed: [],
+  ghostFilter: null,
+  protectCtx: null,
+  pendingVaultAction: null,
+  unlockMode: 'password',
+  unlockTimer: null,
+  recoveryDraft: null,
+  importHasPrivate: false,
+  importPrivateConfig: null,
+  importSameVault: false,
+  backupReminder: null,
+  editingResolved: null,
   version: '1.4.0',
 };
 
@@ -349,6 +389,77 @@ function cacheDom() {
     'dialog-palette',
     'palette-input',
     'palette-list',
+    'vault-status-row',
+    'vault-hint',
+    'btn-security-dashboard',
+    'nav-ghost',
+    'nav-count-ghost',
+    'btn-export-complete',
+    'backup-reminder',
+    'edit-protect',
+    'dialog-vault-setup',
+    'form-vault-setup',
+    'vault-password',
+    'vault-password-confirm',
+    'vault-password-reveal',
+    'vault-strength',
+    'vault-autolock',
+    'vault-with-recovery',
+    'vault-setup-error',
+    'vault-setup-submit',
+    'dialog-vault-unlock',
+    'form-vault-unlock',
+    'unlock-password',
+    'unlock-password-reveal',
+    'unlock-recovery',
+    'unlock-countdown',
+    'unlock-error',
+    'unlock-toggle-mode',
+    'unlock-submit',
+    'unlock-password-group',
+    'unlock-recovery-group',
+    'dialog-vault-password',
+    'form-vault-password',
+    'pw-current',
+    'pw-new',
+    'pw-new-confirm',
+    'pw-change-strength',
+    'pw-change-error',
+    'pw-change-submit',
+    'dialog-vault-recovery',
+    'recovery-show-group',
+    'recovery-manage-group',
+    'recovery-key-value',
+    'recovery-copy',
+    'recovery-csv',
+    'recovery-stored',
+    'recovery-state',
+    'recovery-auth-field',
+    'recovery-auth-password',
+    'recovery-error',
+    'recovery-disable',
+    'recovery-regenerate',
+    'dialog-protect',
+    'form-protect',
+    'protect-target',
+    'protect-error',
+    'protect-submit',
+    'dialog-security',
+    'security-state',
+    'security-autolock',
+    'security-ghost-conceal',
+    'security-logo-hold',
+    'security-change-pw',
+    'security-recovery',
+    'security-export-normal',
+    'security-export-complete',
+    'security-backup-reminder',
+    'security-backup-state',
+    'security-emergency-lock',
+    'security-error',
+    'import-private',
+    'import-private-password',
+    'import-private-replace-row',
     'workspace-section',
     'keyboard-section',
     'kb-list',
@@ -548,6 +659,12 @@ async function init() {
       // dialog opens on its explanatory grant block instead of prompting.
       setTimeout(() => void startMultiSaveFlow(false), 0);
     }
+    startVaultWatchdog();
+    // Auto-lock activity model (Task 036): input inside THIS trusted page
+    // only — ordinary websites are never observed.
+    document.addEventListener('pointerdown', () => touchActivity(), { passive: true });
+    document.addEventListener('keydown', () => touchActivity(), { passive: true });
+    document.addEventListener('scroll', () => touchActivity(), { passive: true, capture: true });
   } catch (error) {
     renderFatal(error);
   }
@@ -1158,6 +1275,158 @@ function wireStaticEvents() {
   if (dom.kbReset) dom.kbReset.addEventListener('click', () => void resetShortcuts());
   if (dom.kbBrowser) dom.kbBrowser.addEventListener('click', openBrowserShortcutSettings);
 
+  // Private Vault controls (Tasks 029–047).
+  if (dom.vaultStatusRow) {
+    dom.vaultStatusRow.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-vault-action]') : null;
+      if (!target) return;
+      const action = target.getAttribute('data-vault-action');
+      if (action === 'setup') openVaultSetupDialog();
+      else if (action === 'unlock') openVaultUnlockDialog();
+      else if (action === 'lock') void lockNow('manual');
+    });
+  }
+  if (dom.btnSecurityDashboard) dom.btnSecurityDashboard.addEventListener('click', () => void openSecurityDashboard());
+  if (dom.formVaultSetup) dom.formVaultSetup.addEventListener('submit', (e) => void onVaultSetupSubmit(e));
+  if (dom.formVaultUnlock) dom.formVaultUnlock.addEventListener('submit', (e) => void onUnlockSubmit(e));
+  if (dom.unlockToggleMode) {
+    dom.unlockToggleMode.addEventListener('click', () => {
+      state.unlockMode = state.unlockMode === 'password' ? 'recovery' : 'password';
+      applyUnlockMode();
+      setTimeout(() => (state.unlockMode === 'password' ? dom.unlockPassword : dom.unlockRecovery).focus(), 0);
+    });
+  }
+  if (dom.vaultPassword) {
+    dom.vaultPassword.addEventListener('input', () => passwordScoreLabel(dom.vaultPassword, dom.vaultStrength));
+  }
+  if (dom.formVaultPassword) dom.formVaultPassword.addEventListener('submit', (e) => void onPasswordChangeSubmit(e));
+  if (dom.pwNew) dom.pwNew.addEventListener('input', () => passwordScoreLabel(dom.pwNew, dom.pwChangeStrength));
+  if (dom.formProtect) dom.formProtect.addEventListener('submit', (e) => void onProtectSubmit(e));
+  if (dom.recoveryCopy) dom.recoveryCopy.addEventListener('click', () => void copyRecoveryKey());
+  if (dom.recoveryCsv) dom.recoveryCsv.addEventListener('click', saveRecoveryKeyFile);
+  if (dom.recoveryStored) {
+    dom.recoveryStored.addEventListener('click', () => {
+      state.recoveryDraft = null;
+      dom.dialogVaultRecovery.close();
+      showToast(t('recovery_stored_toast'));
+    });
+  }
+  if (dom.recoveryRegenerate) dom.recoveryRegenerate.addEventListener('click', () => void regenerateRecovery());
+  if (dom.recoveryDisable) dom.recoveryDisable.addEventListener('click', () => void disableRecovery());
+  for (const [buttonId, inputId] of [
+    ['vaultPasswordReveal', 'vaultPassword'],
+    ['unlockPasswordReveal', 'unlockPassword'],
+  ]) {
+    const button = dom[buttonId];
+    const input = dom[inputId];
+    if (button && input) {
+      button.addEventListener('click', () => togglePasswordReveal(button, input));
+    }
+  }
+  if (dom.editProtect) {
+    dom.editProtect.addEventListener('click', () => {
+      const entry = findEntry(state.editingId);
+      if (!entry) return;
+      const protectedItem = entryPrivacy(entry) !== 'normal';
+      const label = entry.title || entry.url || t('level_locked');
+      if (protectedItem) {
+        dom.dialogEdit.close();
+        void confirmRemoveProtection('tab', entry.id, label);
+      } else {
+        dom.dialogEdit.close();
+        openProtectDialog('tab', entry.id, label);
+      }
+    });
+  }
+  if (dom.btnExportComplete) dom.btnExportComplete.addEventListener('click', () => void exportBackupComplete());
+  // Security dashboard controls.
+  if (dom.securityAutolock) {
+    dom.securityAutolock.addEventListener('change', async () => {
+      try {
+        await setVaultPrefs({ autoLockMinutes: Number(dom.securityAutolock.value) });
+        showToast(t('prefs_saved'));
+      } catch (error) {
+        showError(dom.securityError, errText(error));
+      }
+    });
+  }
+  for (const [id, key] of [
+    ['securityGhostConceal', 'ghostConceal'],
+    ['securityLogoHold', 'logoHold'],
+  ]) {
+    const node = dom[id];
+    if (node) {
+      node.addEventListener('change', async () => {
+        try {
+          await setVaultPrefs({ [key]: node.checked });
+          showToast(t('prefs_saved'));
+        } catch (error) {
+          showError(dom.securityError, errText(error));
+        }
+      });
+    }
+  }
+  if (dom.securityBackupReminder) {
+    dom.securityBackupReminder.addEventListener('change', async () => {
+      await writeBackupReminder({ interval: dom.securityBackupReminder.value });
+      await checkBackupReminder();
+      showToast(t('prefs_saved'));
+      void openSecurityDashboard(); // refresh state text
+    });
+  }
+  if (dom.securityChangePw) {
+    dom.securityChangePw.addEventListener('click', () => {
+      dom.dialogSecurity.close();
+      hideError(dom.pwChangeError);
+      dom.dialogVaultPassword.showModal();
+      setTimeout(() => dom.pwCurrent.focus(), 0);
+    });
+  }
+  if (dom.securityRecovery) {
+    dom.securityRecovery.addEventListener('click', () => {
+      dom.dialogSecurity.close();
+      void openVaultRecoveryDialog();
+    });
+  }
+  if (dom.securityExportNormal) {
+    dom.securityExportNormal.addEventListener('click', () => {
+      dom.dialogSecurity.close();
+      void exportBackup();
+    });
+  }
+  if (dom.securityExportComplete) {
+    dom.securityExportComplete.addEventListener('click', () => {
+      dom.dialogSecurity.close();
+      void exportBackupComplete();
+    });
+  }
+  if (dom.securityEmergencyLock) {
+    dom.securityEmergencyLock.addEventListener('click', () => {
+      dom.dialogSecurity.close();
+      void lockNow('emergency');
+    });
+  }
+
+  // Task 035: logo-hold discovery gesture (never authenticates by itself).
+  const brandLogo = document.querySelector('.brand-logo');
+  if (brandLogo) {
+    let holdTimer = 0;
+    const startHold = () => {
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        void (async () => {
+          const prefs = await getVaultPrefs().catch(() => null);
+          if (prefs?.logoHold !== false) openGhostPrompt();
+        })();
+      }, 2000);
+    };
+    const cancelHold = () => clearTimeout(holdTimer);
+    brandLogo.addEventListener('pointerdown', startHold);
+    brandLogo.addEventListener('pointerup', cancelHold);
+    brandLogo.addEventListener('pointerleave', cancelHold);
+    brandLogo.addEventListener('pointercancel', cancelHold);
+  }
+
   // Pinned section: unpin buttons take priority, otherwise navigate.
   dom.pinnedList.addEventListener('click', (event) => {
     const action = event.target instanceof Element ? event.target.closest('[data-action]') : null;
@@ -1288,6 +1557,7 @@ async function load({ resetLimit = false } = {}) {
   try {
     await refreshWorkspaces();
     await refreshSessions();
+    await refreshVaultStatus();
     const data = await vault.getLibrary({
       view: state.view === 'folder' ? 'folder' : state.view,
       folderId: state.folderId,
@@ -1297,6 +1567,7 @@ async function load({ resetLimit = false } = {}) {
       filters: state.filters,
       smart: currentSmart(),
       workspaceId: state.workspaceId,
+      privacy: state.view === 'ghost' ? 'ghost' : 'normal',
     });
     if (seq !== state.loadSeq) return;
 
@@ -1309,7 +1580,29 @@ async function load({ resetLimit = false } = {}) {
 
     state.data = data;
     state.folders = data.folders;
-    state.stats = data.stats;
+    if (state.view === 'ghost') {
+      // Sidebar counts always describe the ORDINARY vault — ghost-scope
+      // stats only feed the ghost view's own label (state.data.total).
+      state.ghostStats = data.stats;
+    } else {
+      state.stats = data.stats;
+      state.lastNormalStats = data.stats;
+    }
+    // Ghost view (Tasks 033/034): decrypt into memory only while unlocked;
+    // a failed/tampered decrypt surfaces as an error, never partial plaintext.
+    if (state.view === 'ghost') {
+      try {
+        await refreshGhostData();
+      } catch (error) {
+        if (seq !== state.loadSeq) return;
+        state.ghostItems = [];
+        state.ghostFolders = [];
+        state.ghostTrashed = [];
+        renderFatal(error);
+        return;
+      }
+    }
+    void checkBackupReminder();
     // Keep selection consistent with the visible result set (Task010): ids
     // that no longer exist or are filtered out are dropped.
     if (state.selection.ids.size) {
@@ -1431,6 +1724,7 @@ function renderAll() {
   renderTags();
   renderSmart();
   renderShortcutList();
+  renderVaultStatusRow();
   renderHeader();
   renderContent();
   renderCounts();
@@ -1674,6 +1968,9 @@ function renderHeader() {
   } else if (state.view === 'stats') {
     title = t('nav_stats');
     kicker = 'VAULT / STATS';
+  } else if (state.view === 'ghost') {
+    title = t('nav_ghost');
+    kicker = 'VAULT / GHOST';
   } else if (state.view === 'smart') {
     const smartName = currentSmartName();
     title = smartName.toUpperCase();
@@ -1840,7 +2137,7 @@ function renderBulkBar() {
     dom.bulkActions.replaceChildren();
     return;
   }
-  dom.bulkCount.textContent = t('multi_count', { n: count });
+  dom.bulkCount.textContent = tn('multi_count', count, { n: count });
   const actions = dom.bulkActions;
   actions.replaceChildren();
 
@@ -1917,8 +2214,15 @@ function renderCounts() {
   else if (state.view === 'recent') label = t('count_recent', { n: formatNumber(total) });
   else if (state.view === 'sessions') label = `${formatNumber(state.sessions.length)} ${t('nav_sessions')}`;
   else if (state.view === 'stats') label = t('stats_label');
+  else if (state.view === 'ghost') {
+    label = isUnlocked() ? t('ghost_count', { n: formatNumber(state.ghostItems.length) }) : t('ghost_locked_badge');
+  }
   dom.resultCount.textContent = label;
   if (dom.navCountSessions) dom.navCountSessions.textContent = formatNumber(state.sessions.length);
+  if (dom.navCountGhost) {
+    dom.navCountGhost.textContent =
+      isUnlocked() && state.view === 'ghost' ? formatNumber(state.ghostItems.length) : '';
+  }
 
   dom.storageLine.textContent = t('storage_line', {
     saved: formatNumber(state.stats.active),
@@ -1929,6 +2233,11 @@ function renderCounts() {
 
 function renderContent() {
   const items = state.data?.items || [];
+
+  if (state.view === 'ghost') {
+    renderGhostView();
+    return;
+  }
 
   if (state.view === 'stats') {
     dom.loadMoreWrap.hidden = true;
@@ -2170,7 +2479,20 @@ function folderTag(entry) {
   return tag;
 }
 
+/** A protected record with no decrypted overlay (normal views show only this). */
+function isLockedPlaceholder(entry) {
+  return entryPrivacy(entry) !== 'normal' && !entry.url;
+}
+
 function tabTitleButton(entry) {
+  if (isLockedPlaceholder(entry)) {
+    // Locked placeholder (Task 031): generic label, no title/url/tooltip.
+    return h('span', {
+      class: 'tab-title locked-title',
+      text: t('vault_locked_badge'),
+      'aria-label': t('locked_aria'),
+    });
+  }
   return h('button', {
     class: 'tab-title',
     type: 'button',
@@ -2347,9 +2669,12 @@ function selectBox(entry) {
 }
 
 function tabRow(entry) {
+  const placeholder = isLockedPlaceholder(entry);
   const mainParts = [
     tabTitleButton(entry),
-    h('div', { class: 'tab-url', title: entry.url, text: compactUrl(entry.url, 110) }),
+    placeholder
+      ? h('div', { class: 'tab-url', text: t('locked_sub') })
+      : h('div', { class: 'tab-url', title: entry.url, text: compactUrl(entry.url, 110) }),
     tabMeta(entry),
   ];
   if (entry.note) {
@@ -2358,7 +2683,9 @@ function tabRow(entry) {
 
   const row = h('div', { class: 'tab-row', role: 'listitem', draggable: 'true' }, [
     selectBox(entry),
-    faviconNode(entry),
+    placeholder
+      ? h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: '\u{1F512}' })
+      : faviconNode(entry),
     h('div', { class: 'tab-main' }, mainParts),
     tabActions(entry),
   ]);
@@ -2369,9 +2696,18 @@ function tabRow(entry) {
 }
 
 function tabCard(entry) {
+  const placeholder = isLockedPlaceholder(entry);
   const card = h('article', { class: 'tab-card', role: 'listitem', draggable: 'true' }, [
-    h('div', { class: 'tab-card-head' }, [selectBox(entry), faviconNode(entry), tabTitleButton(entry)]),
-    h('div', { class: 'tab-url', title: entry.url, text: compactUrl(entry.url, 90) }),
+    h('div', { class: 'tab-card-head' }, [
+      selectBox(entry),
+      placeholder
+        ? h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: '\u{1F512}' })
+        : faviconNode(entry),
+      tabTitleButton(entry),
+    ]),
+    placeholder
+      ? h('div', { class: 'tab-url', text: t('locked_sub') })
+      : h('div', { class: 'tab-url', title: entry.url, text: compactUrl(entry.url, 90) }),
     tabMeta(entry),
     entry.note ? h('div', { class: 'tab-note', title: entry.note, text: entry.note }) : null,
     tabActions(entry),
@@ -2474,6 +2810,28 @@ function onContentClick(event) {
     void resetActivityCounters();
     return;
   }
+  // Private Vault / Ghost Mode actions (Tasks 033–037).
+  if (action === 'emergency-lock') {
+    void lockNow('emergency');
+    return;
+  }
+  if (action === 'ghost-unlock') {
+    openVaultUnlockDialog();
+    return;
+  }
+  if (action === 'ghost-exit') {
+    navigate('all');
+    return;
+  }
+  if (action === 'ghost-new-folder') {
+    openFolderCreate();
+    return;
+  }
+  if (action === 'ghost-filter') {
+    state.ghostFilter = target.getAttribute('data-folder-id') || null;
+    renderContent();
+    return;
+  }
 
   if (action === 'open-tab') {
     void openSavedUrl(target.getAttribute('data-url') || '');
@@ -2482,7 +2840,9 @@ function onContentClick(event) {
     navigate('folder', folderId);
   } else if (action === 'edit-tab') {
     const entry = findEntry(id);
-    if (entry) openEditDialog(entry);
+    if (entry) {
+      void openEditDialog(entry).catch((error) => showToast(errText(error), { tone: 'error' }));
+    }
   } else if (action === 'move-tab') {
     openMoveMenu(target);
   } else if (action === 'toggle-favorite') {
@@ -2552,7 +2912,15 @@ function clearSearch() {
 }
 
 function findEntry(id) {
-  if (!id || !state.data) return null;
+  if (!id) return null;
+  if (state.view === 'ghost') {
+    return (
+      state.ghostItems.find((entry) => entry.id === id) ||
+      state.ghostTrashed.find((entry) => entry.id === id) ||
+      null
+    );
+  }
+  if (!state.data) return null;
   return state.data.items.find((entry) => entry.id === id) || null;
 }
 
@@ -2882,12 +3250,24 @@ async function onAddSubmit(event) {
   }
 }
 
-function openEditDialog(entry) {
+async function openEditDialog(entry) {
+  const resolved = await resolveEditableEntry(entry);
+  if (!resolved) return; // deferred behind the unlock prompt
+  entry = resolved;
+  const isProtected = entryPrivacy(entry) !== 'normal';
   hideError(dom.editError);
   state.editingId = entry.id;
   dom.editUrl.textContent = entry.url;
   dom.editTitle.value = entry.title;
   dom.editNote.value = entry.note || '';
+
+  // Protect/remove-protection action for this record (Tasks 031/033).
+  state.editingResolved = isProtected ? entry : null;
+  if (dom.editProtect) {
+    dom.editProtect.hidden = false;
+    dom.editProtect.textContent = isProtected ? t('unprotect_action') : t('protect_action');
+    dom.editProtect.classList.toggle('is-danger', isProtected);
+  }
 
   // Organization fields: tags, reading status, Read Later (Task008/013).
   state.editTags = [...(entry.tags || [])];
@@ -2911,7 +3291,7 @@ function openEditDialog(entry) {
     dom.editFolder.append(h('option', { value: entry.folderId, text: folderOptionLabel(entry.folderId, entry.folderName || 'Current folder') }));
   }
   dom.editFolder.value = entry.folderId || dom.editFolder.options[0]?.value || '';
-  dom.editFolder.disabled = dom.editFolder.options.length === 0;
+  dom.editFolder.disabled = isProtected || dom.editFolder.options.length === 0;
   dom.editSubmit.disabled = false;
   dom.dialogEdit.showModal();
   setTimeout(() => {
@@ -2930,7 +3310,7 @@ async function onEditSubmit(event) {
     return;
   }
 
-  const entry = findEntry(state.editingId);
+  const entry = state.editingResolved || findEntry(state.editingId);
   const previous = entry
     ? {
         tags: [...(entry.tags || [])],
@@ -2950,6 +3330,20 @@ async function onEditSubmit(event) {
 
   dom.editSubmit.disabled = true;
   try {
+    // Protected records are saved by re-encrypting — never a plaintext write.
+    if (entry && entryPrivacy(entry) !== 'normal') {
+      await saveProtectedEdit(entry, {
+        title,
+        note: dom.editNote.value,
+        tags: nextTags,
+        readingStatus: nextStatus,
+        readLater: nextLater,
+      });
+      dom.dialogEdit.close();
+      await load({ resetLimit: false });
+      showToast(t('Saved tab updated.'));
+      return;
+    }
     const changes = { title, note: dom.editNote.value, tags: nextTags, readingStatus: nextStatus, readLater: nextLater };
     if (!dom.editFolder.disabled && dom.editFolder.value) changes.folderId = dom.editFolder.value;
     await vault.updateTab(state.editingId, changes);
@@ -3045,6 +3439,30 @@ async function onFolderSubmit(event) {
   dom.folderSubmit.disabled = true;
   try {
     if (state.folderDialogMode === 'create') {
+      // Ghost view (Task 034): new folders are created already encrypted in
+      // the same transaction — plaintext never exists for private content.
+      if (state.view === 'ghost') {
+        await requireUnlocked(async () => {
+          const gen = await assertSession();
+          const folderId = `folder_${crypto.randomUUID()}`;
+          const record = await encryptPrivate(folderId, 'folder', {
+            name,
+            color,
+            emoji,
+            icon,
+            protectedAt: Date.now(),
+          });
+          await decryptPrivate(folderId, 'folder', record);
+          await vault.createFolder(name, { id: folderId, parentId, privacy: 'ghost', encrypted: record });
+          assertGen(gen);
+          dom.dialogFolder.close();
+          await refreshGhostData();
+          renderContent();
+          showToast(t('ghost_folder_created'));
+        });
+        dom.folderSubmit.disabled = false;
+        return;
+      }
       const folder = await vault.createFolder(name, { parentId });
       if (color || emoji || icon) await vault.customizeFolder(folder.id, { color, emoji, icon });
       dom.dialogFolder.close();
@@ -3121,6 +3539,8 @@ async function exportBackup() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    await writeBackupReminder({ lastBackupAt: Date.now() });
+    await checkBackupReminder();
     showToast(
       `Exported ${formatNumber(backup.counts.tabs)} ${plural(backup.counts.tabs, 'tab')}. The file stays on your device.`,
     );
@@ -3180,6 +3600,7 @@ async function readImportFile() {
     state.importRaw = raw;
     state.importParsed = normalized;
     renderImportPreview(file, normalized);
+    await updateImportPrivateBlock(normalized);
     updateImportSubmitState();
   } catch (error) {
     showError(dom.importError, error?.message || 'This backup could not be read.');
@@ -3225,13 +3646,34 @@ async function runImport() {
   dom.importSubmit.disabled = true;
 
   try {
-    const result = await vault.importBackup(state.importRaw, mode);
+    // Private Vault restore (Task 039): prove decryptability BEFORE writing,
+    // then apply the owner's explicit policy for a differing local vault.
+    let includePrivate = false;
+    if (state.importHasPrivate && state.importParsed?.privateVault) {
+      const policy = document.querySelector('input[name="import-private-policy"]:checked')?.value;
+      const skipPrivate = policy === 'skip' && !state.importSameVault;
+      if (!skipPrivate) {
+        const password = dom.importPrivatePassword.value;
+        if (!password && !(isUnlocked() && state.importSameVault)) {
+          showError(dom.importError, t('import_private_pw_required'));
+          dom.importPrivatePassword.focus();
+          dom.importSubmit.disabled = false;
+          return;
+        }
+        await verifyPrivateImport(password); // throws before any write
+        includePrivate = true;
+      }
+    }
+    const result = await vault.importBackup(state.importRaw, mode, { includePrivate });
     dom.dialogImport.close();
     await load({ resetLimit: true });
     refreshBadge();
     const skipped = result.skipped ? `, ${result.skipped} ${plural(result.skipped, 'duplicate')} skipped` : '';
+    const privatePart = includePrivate
+      ? `, ${formatNumber(result.privateTabsImported || 0)} protected pages`
+      : '';
     showToast(
-      `Imported ${formatNumber(result.imported)} ${plural(result.imported, 'tab')}${skipped} using ${mode}.`,
+      `Imported ${formatNumber(result.imported)} ${plural(result.imported, 'tab')}${privatePart}${skipped} using ${mode}.`,
     );
   } catch (error) {
     showError(dom.importError, error?.message || 'The backup could not be imported.');
@@ -4830,7 +5272,7 @@ function shortHost(url) {
 
 function updateMultiCount() {
   const count = state.multiTabs.filter((item) => item.selected).length;
-  dom.multiCount.textContent = t('multi_count', { n: count });
+  dom.multiCount.textContent = tn('multi_count', count, { n: count });
   dom.multiSave.disabled = count === 0 || state.multiBusy;
   dom.multiSaveClose.disabled = count === 0 || state.multiBusy;
 }
@@ -6207,7 +6649,10 @@ function renderBookmarkResults(results) {
 // ---------------------------------------------- command palette (023/024)
 
 function paletteItems(query) {
-  const statics = COMMANDS.map((cmd) => ({
+  const concealGhost =
+    state.vaultStatus?.prefs?.ghostConceal === true &&
+    !['ghost', '/ghost'].includes(String(query || '').trim().toLowerCase());
+  const statics = COMMANDS.filter((cmd) => !(cmd.id === 'ghost' && concealGhost)).map((cmd) => ({
     kind: 'command',
     id: cmd.id,
     title: t(cmd.titleKey),
@@ -6346,25 +6791,96 @@ async function runPaletteItem(index) {
 }
 
 /** Best-effort "current tab" outside the library (Tasks017/023). */
+/** Resolves the save target EXPLICITLY (Task 053): a single unambiguous
+ *  candidate outside the library window is used directly; multiple
+ *  candidates open a picker — closing never runs on a heuristic. */
 async function resolveCurrentTabCandidate() {
   const granted = await ensureTabsPermission();
   if (!granted) return { error: 'perm' };
   try {
-    const [lastFocused, allTabs, libraryWindow] = await Promise.all([
-      chrome.windows.getLastFocused({ populate: true }),
+    const [allTabs, libraryWindow] = await Promise.all([
       chrome.tabs.query({}),
       chrome.windows.getCurrent(),
     ]);
     const isSavable = (tab) =>
       tab && normalizePageUrl(tab.url || '') && !(tab.url || '').startsWith('chrome-extension://');
-    const lastActive = (lastFocused.tabs || []).find((tab) => tab.active && isSavable(tab));
-    if (lastFocused.id !== libraryWindow.id && lastActive) return { tab: lastActive };
-    const other = allTabs.find((tab) => tab.active && tab.windowId !== libraryWindow.id && isSavable(tab));
-    if (other) return { tab: other };
-    return { error: 'none' };
+    const candidates = allTabs.filter((tab) => tab.windowId !== libraryWindow.id && isSavable(tab));
+    if (!candidates.length) return { error: 'none' };
+    if (candidates.length === 1) return { tab: candidates[0] };
+    return { candidates };
   } catch {
     return { error: 'none' };
   }
+}
+
+/** Explicit chooser shown whenever the target is ambiguous. Resolves null
+ *  on cancel — nothing is saved or closed without a definite target. */
+function pickTabFromList(candidates) {
+  return new Promise((resolve) => {
+    let selectedId = null;
+    const dialog = h('dialog', {
+      class: 'dialog',
+      id: 'dialog-tab-pick',
+      'aria-labelledby': 'tab-pick-title',
+    });
+    const rows = candidates.map((tab) =>
+      h('label', { class: 'multi-row' }, [
+        h('input', {
+          type: 'radio',
+          name: 'tab-pick',
+          value: String(tab.id),
+          'aria-label': String(tab.title || tab.url || ''),
+          onchange: () => {
+            selectedId = tab.id;
+          },
+        }),
+        h('span', { class: 'multi-monogram', 'aria-hidden': 'true', text: (String(tab.title || '?')[0] || '?').toUpperCase() }),
+        h('span', { class: 'multi-text' }, [
+          h('span', { class: 'multi-title', text: String(tab.title || tab.url || '') }),
+          h('span', { class: 'multi-url', text: shortHost(String(tab.url || '')) }),
+        ]),
+      ]),
+    );
+    const cancelButton = h('button', {
+      class: 'btn btn-ghost',
+      type: 'button',
+      text: t('cancel'),
+      onclick: () => dialog.close(),
+    });
+    const pickButton = h('button', {
+      class: 'btn btn-primary',
+      type: 'button',
+      text: t('tab_pick_btn'),
+      onclick: () => {
+        if (selectedId !== null) dialog.close();
+      },
+    });
+    dialog.append(
+      h('div', { class: 'dialog-body' }, [
+        h('div', { class: 'dialog-head' }, [
+          h('h2', { id: 'tab-pick-title', text: t('tab_pick_title') }),
+          h('button', {
+            class: 'dialog-close',
+            type: 'button',
+            'aria-label': t('close'),
+            text: '×',
+            onclick: () => dialog.close(),
+          }),
+        ]),
+        h('p', { class: 'dialog-hint', text: t('tab_pick_hint') }),
+        h('div', { class: 'multi-list', role: 'radiogroup', 'aria-label': t('tab_pick_title') }, rows),
+        h('div', { class: 'dialog-actions' }, [cancelButton, pickButton]),
+      ]),
+    );
+    document.body.append(dialog);
+    dialog.addEventListener('close', () => {
+      const chosen = candidates.find((tab) => tab.id === selectedId) || null;
+      dialog.remove();
+      resolve(chosen);
+    });
+    dialog.showModal();
+    setTimeout(() => rows[0]?.querySelector('input')?.focus(), 0);
+  });
 }
 
 async function runCommand(id) {
@@ -6378,10 +6894,13 @@ async function runCommand(id) {
         });
         return;
       }
+      // Ambiguous target → explicit chooser; cancel means nothing happens.
+      const tab = candidate.tab || (candidate.candidates ? await pickTabFromList(candidate.candidates) : null);
+      if (!tab) return;
       try {
         const res = await vault.saveTab({
-          url: candidate.tab.url,
-          title: String(candidate.tab.title || '').slice(0, 300),
+          url: tab.url,
+          title: String(tab.title || '').slice(0, 300),
         });
         refreshBadge();
         await load({ resetLimit: false });
@@ -6389,11 +6908,11 @@ async function runCommand(id) {
         else showToast(t('palette_saved'));
         if (id === 'save-close-current') {
           try {
-            const current = await chrome.tabs.get(candidate.tab.id);
+            const current = await chrome.tabs.get(tab.id);
             const nowUrl = normalizePageUrl(current.url || '');
-            const wasUrl = normalizePageUrl(candidate.tab.url || '');
+            const wasUrl = normalizePageUrl(tab.url || '');
             if (nowUrl && wasUrl && nowUrl === wasUrl) {
-              await chrome.tabs.remove(candidate.tab.id);
+              await chrome.tabs.remove(tab.id);
               showToast(t('palette_closed'));
             } else {
               showToast(t('palette_close_changed'), { tone: 'error' });
@@ -6479,6 +6998,16 @@ async function runCommand(id) {
     case 'undo':
       await runUndoAction();
       return;
+    case 'ghost':
+      // Task 035: opens the authentication prompt — never protected content.
+      void openGhostPrompt();
+      return;
+    case 'lock-vault':
+      if (isUnlocked()) void lockNow('emergency');
+      return;
+    case 'security':
+      void openSecurityDashboard();
+      return;
     default:
       return;
   }
@@ -6539,6 +7068,12 @@ async function runShortcutAction(action) {
       break;
     case 'switchWorkspace':
       cycleWorkspace();
+      break;
+    case 'ghost':
+      void openGhostPrompt();
+      break;
+    case 'emergencyLock':
+      if (isUnlocked()) void lockNow('emergency');
       break;
     default:
       break;
@@ -6855,4 +7390,981 @@ async function resetActivityCounters() {
   } catch (error) {
     showToast(errText(error), { tone: 'error' });
   }
+}
+
+// ============================================ Private Vault UI (Tasks 029–047)
+
+/** Reads the persisted backup-reminder prefs (Task 045). */
+async function readBackupReminder() {
+  try {
+    const raw = await vault.getMeta('backupReminder');
+    const parsed = raw ? JSON.parse(raw) : null;
+    const interval = ['weekly', 'biweekly', 'monthly', 'off'].includes(parsed?.interval)
+      ? parsed.interval
+      : 'monthly';
+    return {
+      interval,
+      lastBackupAt: Number(parsed?.lastBackupAt) || 0,
+      lastCompleteAt: Number(parsed?.lastCompleteAt) || 0,
+    };
+  } catch {
+    return { interval: 'monthly', lastBackupAt: 0, lastCompleteAt: 0 };
+  }
+}
+
+async function writeBackupReminder(patch = {}) {
+  const current = await readBackupReminder();
+  const next = { ...current, ...patch };
+  await vault.setMeta('backupReminder', JSON.stringify(next));
+  return next;
+}
+
+const BACKUP_INTERVAL_MS = { weekly: 7, biweekly: 14, monthly: 30 };
+
+/** In-app overdue reminder — no background permissions, no notifications. */
+async function checkBackupReminder() {
+  const pref = await readBackupReminder();
+  state.backupReminder = pref;
+  const note = dom.backupReminder;
+  if (!note) return;
+  if (pref.interval === 'off' || !pref.lastBackupAt) {
+    note.hidden = true;
+    return;
+  }
+  const ageDays = (Date.now() - pref.lastBackupAt) / 86_400_000;
+  const limit = BACKUP_INTERVAL_MS[pref.interval] ?? 30;
+  if (ageDays >= limit) {
+    note.hidden = false;
+    note.textContent = t('backup_overdue', { days: Math.floor(ageDays) });
+  } else {
+    note.hidden = true;
+  }
+}
+
+// ------------------------------------------------------- status + rendering
+
+async function refreshVaultStatus() {
+  try {
+    state.vaultStatus = await getVaultStatus();
+  } catch {
+    state.vaultStatus = { enabled: false, unlocked: false, prefs: {} };
+  }
+  renderVaultStatusRow();
+}
+
+function renderVaultStatusRow() {
+  const row = dom.vaultStatusRow;
+  if (!row) return;
+  const status = state.vaultStatus;
+  row.replaceChildren();
+  if (!status || !status.enabled) {
+    row.append(
+      h('button', {
+        class: 'btn btn-primary btn-block',
+        type: 'button',
+        'data-vault-action': 'setup',
+        text: t('vault_setup_btn'),
+      }),
+    );
+    if (dom.vaultHint) dom.vaultHint.textContent = t('vault_hint_off');
+  } else if (status.unlocked) {
+    row.append(
+      h('span', { class: 'vault-badge is-open', text: t('vault_unlocked_badge') }),
+      h('button', {
+        class: 'btn btn-ghost btn-small',
+        type: 'button',
+        'data-vault-action': 'lock',
+        text: t('vault_lock_btn'),
+      }),
+    );
+    if (dom.vaultHint) dom.vaultHint.textContent = t('vault_hint_open');
+  } else {
+    row.append(
+      h('span', { class: 'vault-badge is-locked', text: t('vault_locked_badge') }),
+      h('button', {
+        class: 'btn btn-primary btn-small',
+        type: 'button',
+        'data-vault-action': 'unlock',
+        text: t('vault_unlock_btn'),
+      }),
+    );
+    if (dom.vaultHint) dom.vaultHint.textContent = t('vault_hint_locked');
+  }
+  if (dom.navGhost) dom.navGhost.hidden = !status.unlocked;
+  if (dom.btnExportComplete) dom.btnExportComplete.hidden = !status.enabled;
+  if (dom.navCountGhost) {
+    // Only meaningful while the ghost view has freshly decrypted data.
+    dom.navCountGhost.textContent =
+      status.unlocked && state.view === 'ghost' ? formatNumber(state.ghostItems.length) : '';
+  }
+}
+
+/** Runs an action now, or defers it until after authentication (I-AUTH). */
+async function requireUnlocked(action) {
+  if (isUnlocked()) {
+    await action();
+    return;
+  }
+  state.pendingVaultAction = action;
+  openVaultUnlockDialog();
+}
+
+function openVaultUnlockDialog() {
+  hideError(dom.unlockError);
+  dom.unlockCountdown.hidden = true;
+  clearInterval(state.unlockTimer);
+  state.unlockTimer = null;
+  // The button is disabled while a submit/countdown runs — always reset it
+  // when the dialog (re)opens, or the next unlock attempt would be dead.
+  dom.unlockSubmit.disabled = false;
+  state.unlockMode = 'password';
+  applyUnlockMode();
+  dom.unlockPassword.value = '';
+  dom.unlockRecovery.value = '';
+  dom.dialogVaultUnlock.showModal();
+  setTimeout(() => dom.unlockPassword.focus(), 0);
+}
+
+function applyUnlockMode() {
+  const recovery = state.unlockMode === 'recovery';
+  dom.unlockPasswordGroup.hidden = recovery;
+  dom.unlockRecoveryGroup.hidden = !recovery;
+  dom.unlockToggleMode.textContent = recovery ? t('vault_use_password') : t('vault_use_recovery');
+}
+
+async function runPendingVaultAction() {
+  const action = state.pendingVaultAction;
+  state.pendingVaultAction = null;
+  if (action) await action();
+}
+
+function startUnlockCountdown(ms) {
+  clearInterval(state.unlockTimer);
+  let left = Math.ceil(ms / 1000);
+  dom.unlockCountdown.hidden = false;
+  dom.unlockSubmit.disabled = true;
+  const tick = () => {
+    if (left <= 0) {
+      clearInterval(state.unlockTimer);
+      state.unlockTimer = null;
+      dom.unlockCountdown.hidden = true;
+      dom.unlockSubmit.disabled = false;
+      return;
+    }
+    dom.unlockCountdown.textContent = t('unlock_wait', { s: left });
+    left -= 1;
+  };
+  tick();
+  state.unlockTimer = setInterval(tick, 1000);
+}
+
+async function onUnlockSubmit(event) {
+  event.preventDefault();
+  hideError(dom.unlockError);
+  dom.unlockSubmit.disabled = true;
+  try {
+    if (state.unlockMode === 'recovery') {
+      await unlockWithRecoveryKey(dom.unlockRecovery.value);
+    } else {
+      await unlockWithPassword(dom.unlockPassword.value);
+    }
+    dom.dialogVaultUnlock.close();
+    await refreshVaultStatus();
+    await load({ resetLimit: state.view === 'ghost' });
+    showToast(t('vault_unlocked_toast'));
+    await runPendingVaultAction();
+  } catch (error) {
+    dom.unlockSubmit.disabled = false;
+    const retry = Number(error?.retryAfterMs) || 0;
+    showError(dom.unlockError, errText(error));
+    if (retry > 0) startUnlockCountdown(retry);
+  }
+}
+
+// ---------------------------------------------------------- setup / password
+
+function passwordScoreLabel(input, target) {
+  const { score, labelKey } = passwordStrength(input.value);
+  target.textContent = t(labelKey);
+  target.classList.toggle('is-good', score >= 3);
+  target.classList.toggle('is-weak', score <= 1 && input.value.length > 0);
+}
+
+async function onVaultSetupSubmit(event) {
+  event.preventDefault();
+  hideError(dom.vaultSetupError);
+  const password = dom.vaultPassword.value;
+  const confirm = dom.vaultPasswordConfirm.value;
+  if (password !== confirm) {
+    showError(dom.vaultSetupError, t('vault_pw_mismatch'));
+    return;
+  }
+  const check = validatePassword(password);
+  if (!check.ok) {
+    showError(dom.vaultSetupError, t(check.code === 'PASSWORD_LONG' ? 'PASSWORD_LONG' : 'vault_pw_short'));
+    return;
+  }
+  dom.vaultSetupSubmit.disabled = true;
+  try {
+    const withRecovery = dom.vaultWithRecovery.checked;
+    const { recoveryKey } = await setupPrivateVault({ password, withRecovery });
+    dom.vaultPassword.value = '';
+    dom.vaultPasswordConfirm.value = '';
+    dom.dialogVaultSetup.close();
+    await refreshVaultStatus();
+    renderAll();
+    showToast(t('vault_created_toast'));
+    if (recoveryKey) openRecoveryShowDialog(recoveryKey);
+  } catch (error) {
+    showError(dom.vaultSetupError, errText(error));
+    dom.vaultSetupSubmit.disabled = false;
+  }
+}
+
+async function onPasswordChangeSubmit(event) {
+  event.preventDefault();
+  hideError(dom.pwChangeError);
+  const current = dom.pwCurrent.value;
+  const next = dom.pwNew.value;
+  if (next !== dom.pwNewConfirm.value) {
+    showError(dom.pwChangeError, t('vault_pw_mismatch'));
+    return;
+  }
+  const check = validatePassword(next);
+  if (!check.ok) {
+    showError(dom.pwChangeError, t('vault_pw_short'));
+    return;
+  }
+  dom.pwChangeSubmit.disabled = true;
+  try {
+    await changeMasterPassword(current, next);
+    dom.pwCurrent.value = '';
+    dom.pwNew.value = '';
+    dom.pwNewConfirm.value = '';
+    dom.dialogVaultPassword.close();
+    showToast(t('vault_pw_changed_toast'));
+  } catch (error) {
+    showError(dom.pwChangeError, errText(error));
+  } finally {
+    dom.pwChangeSubmit.disabled = false;
+  }
+}
+
+// ------------------------------------------------------------- recovery key
+
+async function openVaultRecoveryDialog() {
+  hideError(dom.recoveryError);
+  dom.recoveryShowGroup.hidden = true;
+  dom.recoveryManageGroup.hidden = false;
+  dom.recoveryAuthField.hidden = true;
+  dom.recoveryAuthPassword.value = '';
+  const status = await getVaultStatus();
+  dom.recoveryState.textContent = status.hasRecovery ? t('recovery_state_yes') : t('recovery_state_no');
+  dom.recoveryDisable.hidden = !status.hasRecovery;
+  dom.recoveryRegenerate.textContent = status.hasRecovery
+    ? t('recovery_regenerate')
+    : t('recovery_generate');
+  dom.dialogVaultRecovery.showModal();
+}
+
+function openRecoveryShowDialog(recoveryKey) {
+  state.recoveryDraft = recoveryKey;
+  dom.recoveryManageGroup.hidden = true;
+  dom.recoveryShowGroup.hidden = false;
+  dom.recoveryKeyValue.textContent = recoveryKey;
+  dom.dialogVaultRecovery.showModal();
+}
+
+async function copyRecoveryKey() {
+  const key = state.recoveryDraft || dom.recoveryKeyValue.textContent || '';
+  try {
+    await navigator.clipboard.writeText(key);
+    showToast(t('recovery_copied'));
+  } catch {
+    showToast(t('recovery_copy_failed'), { tone: 'error' });
+  }
+}
+
+function saveRecoveryKeyFile() {
+  const key = state.recoveryDraft || dom.recoveryKeyValue.textContent || '';
+  const blob = new Blob([`CofreTabs recovery key\n${key}\n\nStore this like a password. It can unlock your Private Vault.\n`], {
+    type: 'text/plain',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `cofretabs-recovery-key-${fileTimestamp()}.txt`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  showToast(t('recovery_file_saved'));
+}
+
+async function regenerateRecovery() {
+  hideError(dom.recoveryError);
+  const needsAuth = true; // re-auth: the DEK is non-extractable (I-KEY)
+  dom.recoveryAuthField.hidden = !needsAuth;
+  const password = dom.recoveryAuthPassword.value;
+  if (!password) {
+    dom.recoveryAuthField.hidden = false;
+    dom.recoveryAuthPassword.focus();
+    return;
+  }
+  try {
+    const key = await regenerateRecoveryKey(password);
+    dom.recoveryAuthPassword.value = '';
+    openRecoveryShowDialog(key);
+    showToast(t('recovery_regenerated'));
+  } catch (error) {
+    showError(dom.recoveryError, errText(error));
+  }
+}
+
+async function disableRecovery() {
+  hideError(dom.recoveryError);
+  const confirmed = await confirmDialog({
+    title: t('recovery_disable_title'),
+    message: t('recovery_disable_confirm'),
+    confirmLabel: t('recovery_disable'),
+  });
+  if (!confirmed) return;
+  try {
+    await disableRecoveryKey();
+    await openVaultRecoveryDialog(); // re-render state (dialog already open → reopen is a no-op-ish)
+    showToast(t('recovery_removed'));
+  } catch (error) {
+    showError(dom.recoveryError, errText(error));
+  }
+}
+
+// ---------------------------------------------------------- lock / unlock UI
+
+/** Emergency + manual lock (Task 037): invalidate the session, purge private
+ *  UI state, return to a safe view. Never closes tabs or deletes records. */
+async function lockNow(reason = 'manual') {
+  const wasGhostView = state.view === 'ghost';
+  lockVault(reason);
+  state.ghostItems = [];
+  state.ghostFolders = [];
+  state.ghostTrashed = [];
+  state.ghostFilter = null;
+  state.pendingVaultAction = null;
+  clearInterval(state.unlockTimer);
+  if (wasGhostView) navigate('all');
+  await refreshVaultStatus();
+  renderAll();
+  showToast(reason === 'emergency' ? t('emergency_locked_toast') : t('vault_locked_toast'));
+}
+
+/** Auto-lock watchdog (Task 036): timestamp-checked, not timer-trusted. */
+function startVaultWatchdog() {
+  setInterval(async () => {
+    if (!isUnlocked()) return;
+    try {
+      const result = await checkAutoLock();
+      if (result.expired) await lockNow('auto');
+    } catch {
+      /* never break the page on a lock check */
+    }
+  }, 5_000);
+}
+
+/** Task 035: secret access — prompt only, never unlocks by itself. */
+async function openGhostPrompt() {
+  const status = state.vaultStatus || (await refreshVaultStatus(), state.vaultStatus);
+  if (!status?.enabled) {
+    openVaultSetupDialog();
+    return;
+  }
+  if (!status.unlocked) {
+    state.pendingVaultAction = async () => navigate('ghost');
+    openVaultUnlockDialog();
+    return;
+  }
+  navigate('ghost');
+}
+
+function openVaultSetupDialog() {
+  hideError(dom.vaultSetupError);
+  dom.vaultPassword.value = '';
+  dom.vaultPasswordConfirm.value = '';
+  dom.vaultStrength.textContent = '';
+  dom.vaultAutolock.replaceChildren();
+  for (const minutes of AUTO_LOCK_OPTIONS) {
+    dom.vaultAutolock.append(
+      h('option', {
+        value: String(minutes),
+        text: minutes === 0 ? t('autolock_close') : t('autolock_minutes', { n: minutes }),
+        selected: minutes === DEFAULT_AUTO_LOCK_MINUTES ? true : null,
+      }),
+    );
+  }
+  dom.vaultSetupSubmit.disabled = false;
+  dom.dialogVaultSetup.showModal();
+  setTimeout(() => dom.vaultPassword.focus(), 0);
+}
+
+// ------------------------------------------------------------- protect flow
+
+function openProtectDialog(kind, id, label) {
+  state.protectCtx = { kind, id };
+  hideError(dom.protectError);
+  dom.protectTarget.textContent = t('protect_target', { name: label });
+  const radio = document.querySelector('input[name="protect-level"][value="locked"]');
+  if (radio) radio.checked = true;
+  dom.dialogProtect.showModal();
+}
+
+async function onProtectSubmit(event) {
+  event.preventDefault();
+  hideError(dom.protectError);
+  const level = document.querySelector('input[name="protect-level"]:checked')?.value || 'locked';
+  const ctx = state.protectCtx;
+  if (!ctx) return;
+  dom.protectSubmit.disabled = true;
+  try {
+    await requireUnlocked(async () => {
+      await runProtect(ctx.kind, ctx.id, level);
+      dom.dialogProtect.close();
+      await load({ resetLimit: true });
+      showToast(t('protected_toast', { level: t(level === 'ghost' ? 'level_ghost' : 'level_locked') }));
+    });
+  } catch (error) {
+    showError(dom.protectError, errText(error));
+  } finally {
+    dom.protectSubmit.disabled = false;
+  }
+}
+
+function tabPayloadFrom(row, workspaceIds) {
+  return {
+    title: row.title || '',
+    url: row.url || '',
+    hostname: row.hostname || '',
+    note: row.note || '',
+    tags: Array.isArray(row.tags) ? [...row.tags] : [],
+    folderName: row.folderName || '',
+    faviconUrl: row.faviconUrl || '',
+    readingStatus: row.readingStatus || 'unread',
+    readLater: row.readLater === true,
+    favorite: row.favorite === true,
+    openedCount: typeof row.openedCount === 'number' ? row.openedCount : null,
+    lastOpenedAt: typeof row.lastOpenedAt === 'number' ? row.lastOpenedAt : null,
+    workspaceIds: workspaceIds || [],
+    protectedAt: Date.now(),
+  };
+}
+
+function folderPayloadFrom(folder) {
+  return {
+    name: folder.name || '',
+    color: folder.color ?? null,
+    emoji: folder.emoji ?? null,
+    icon: folder.icon ?? null,
+    protectedAt: Date.now(),
+  };
+}
+
+async function workspaceIdsForTab(id) {
+  try {
+    const workspaces = await vault.listWorkspaces();
+    return workspaces.filter((ws) => ws.tabIds?.includes(id)).map((ws) => ws.id);
+  } catch {
+    return [];
+  }
+}
+
+/** Encrypt → verify → scrub → commit, in one transaction (I-TRANSACTION). */
+async function runProtect(kind, id, level) {
+  const gen = await assertSession();
+  if (kind === 'tab') {
+    const row = await vault.getTab(id);
+    if (!row || entryPrivacy(row) !== 'normal') {
+      throw new VaultCryptoError('PROTECTED_RECORD', 'That item is already protected.');
+    }
+    const payload = tabPayloadFrom(row, await workspaceIdsForTab(id));
+    const record = await encryptPrivate(id, 'tab', payload);
+    await decryptPrivate(id, 'tab', record); // verify the representation before committing
+    await vault.applyPrivacyChanges({
+      tabs: [{ id, privacy: level, encrypted: record, fields: { ...TAB_SCRUB } }],
+    });
+  } else {
+    const { folders, tabs } = await vault.getFolderTreeRows(id);
+    const changes = { folders: [], tabs: [] };
+    for (const folder of folders) {
+      if (entryPrivacy(folder) !== 'normal') continue;
+      const record = await encryptPrivate(folder.id, 'folder', folderPayloadFrom(folder));
+      await decryptPrivate(folder.id, 'folder', record);
+      changes.folders.push({
+        id: folder.id,
+        privacy: level,
+        encrypted: record,
+        fields: { name: '', color: null, emoji: null, icon: null },
+      });
+    }
+    for (const tab of tabs) {
+      if (entryPrivacy(tab) !== 'normal') continue;
+      const payload = tabPayloadFrom(tab, await workspaceIdsForTab(tab.id));
+      const record = await encryptPrivate(tab.id, 'tab', payload);
+      await decryptPrivate(tab.id, 'tab', record);
+      changes.tabs.push({
+        id: tab.id,
+        privacy: level,
+        encrypted: record,
+        fields: { ...TAB_SCRUB },
+      });
+    }
+    if (!changes.folders.length && !changes.tabs.length) {
+      throw new VaultCryptoError('PROTECTED_RECORD', 'Nothing to protect here.');
+    }
+    await vault.applyPrivacyChanges(changes);
+  }
+  assertGen(gen);
+}
+
+/** Authenticated conversion back to normal (Tasks 031/032/034). */
+async function removeProtection(kind, id) {
+  const gen = await assertSession();
+  if (kind === 'tab') {
+    const rows = await vault.listProtectedRows('protected');
+    const row = rows.tabs.find((r) => r.id === id);
+    if (!row) throw new VaultCryptoError('PROTECTED_RECORD', 'That item is not protected.');
+    const folderProtected = row.folderId
+      ? rows.folders.some((f) => f.id === row.folderId)
+      : false;
+    if (folderProtected) {
+      throw new VaultCryptoError(
+        'PROTECTED_RECORD',
+        'This page lives in a protected folder — remove protection from the folder instead.',
+      );
+    }
+    const payload = await decryptPrivate(id, 'tab', row.encrypted);
+    const workspaceIds = Array.isArray(payload.workspaceIds) ? payload.workspaceIds : [];
+    await vault.applyPrivacyChanges({
+      tabs: [
+        {
+          id,
+          privacy: 'normal',
+          encrypted: null,
+          fields: restoreTabFields(payload),
+          restoreWorkspaceIds: workspaceIds,
+        },
+      ],
+    });
+  } else {
+    const { folders, tabs } = await vault.getFolderTreeRows(id);
+    const protectedFolders = folders.filter((f) => entryPrivacy(f) !== 'normal');
+    const protectedTabs = tabs.filter((t) => entryPrivacy(t) !== 'normal');
+    if (!protectedFolders.length && !protectedTabs.length) {
+      throw new VaultCryptoError('PROTECTED_RECORD', 'Nothing to restore here.');
+    }
+    const restoredNames = new Map();
+    const changes = { folders: [], tabs: [] };
+    for (const folder of protectedFolders) {
+      const payload = await decryptPrivate(folder.id, 'folder', folder.encrypted);
+      restoredNames.set(folder.id, payload.name || '');
+      changes.folders.push({
+        id: folder.id,
+        privacy: 'normal',
+        encrypted: null,
+        fields: {
+          name: payload.name || '',
+          color: payload.color ?? null,
+          emoji: payload.emoji ?? null,
+          icon: payload.icon ?? null,
+        },
+      });
+    }
+    for (const tab of protectedTabs) {
+      const payload = await decryptPrivate(tab.id, 'tab', tab.encrypted);
+      const parent = tab.folderId ? folders.find((f) => f.id === tab.folderId) : null;
+      const folderName = parent ? restoredNames.get(parent.id) ?? parent.name ?? '' : '';
+      changes.tabs.push({
+        id: tab.id,
+        privacy: 'normal',
+        encrypted: null,
+        fields: { ...restoreTabFields(payload), folderName },
+        restoreWorkspaceIds: Array.isArray(payload.workspaceIds) ? payload.workspaceIds : [],
+      });
+    }
+    await vault.applyPrivacyChanges(changes);
+  }
+  assertGen(gen);
+}
+
+function restoreTabFields(payload) {
+  return {
+    title: payload.title || '',
+    url: payload.url || '',
+    urlKey: normalizePageUrl(payload.url || '') || '',
+    hostname: payload.hostname || '',
+    note: payload.note || '',
+    tags: Array.isArray(payload.tags) ? payload.tags : [],
+    folderName: payload.folderName || '',
+    faviconUrl: payload.faviconUrl || '',
+    readingStatus: payload.readingStatus || 'unread',
+    readLater: payload.readLater === true,
+    favorite: payload.favorite === true,
+    openedCount: typeof payload.openedCount === 'number' ? payload.openedCount : null,
+    lastOpenedAt: typeof payload.lastOpenedAt === 'number' ? payload.lastOpenedAt : null,
+  };
+}
+
+async function confirmRemoveProtection(kind, id, label) {
+  const confirmed = await confirmDialog({
+    title: t('unprotect_title'),
+    message: t('unprotect_confirm', { name: label }),
+    confirmLabel: t('unprotect_btn'),
+  });
+  if (!confirmed) return;
+  try {
+    await requireUnlocked(async () => {
+      await removeProtection(kind, id);
+      await load({ resetLimit: true });
+      showToast(t('unprotected_toast'));
+    });
+  } catch (error) {
+    showToast(errText(error), { tone: 'error' });
+  }
+}
+
+// -------------------------------------------------------- ghost view (033/034)
+
+async function refreshGhostData() {
+  state.ghostItems = [];
+  state.ghostFolders = [];
+  state.ghostTrashed = [];
+  if (state.view !== 'ghost' || !isUnlocked()) return;
+  const gen = await assertSession();
+  const [active, trashed, folders] = await Promise.all([
+    vault.getLibrary({ view: 'all', privacy: 'ghost', limit: 0 }),
+    vault.getLibrary({ view: 'trash', privacy: 'ghost', limit: 0 }),
+    vault.listFolders('ghost'),
+  ]);
+  const decryptTab = async (row) => {
+    if (!row.encrypted) return null;
+    const payload = await decryptPrivate(row.id, 'tab', row.encrypted);
+    return { ...row, ...payload, privacy: 'ghost' };
+  };
+  const decryptFolder = async (folder) => {
+    if (!folder.encrypted) return { ...folder, privacy: 'ghost' };
+    const payload = await decryptPrivate(folder.id, 'folder', folder.encrypted);
+    return { ...folder, ...payload, privacy: 'ghost' };
+  };
+  const items = [];
+  for (const row of active.items) {
+    const decrypted = await decryptTab(row);
+    if (decrypted) items.push(decrypted);
+  }
+  const trashedItems = [];
+  for (const row of trashed.items) {
+    const decrypted = await decryptTab(row);
+    if (decrypted) trashedItems.push(decrypted);
+  }
+  const folderList = [];
+  for (const folder of folders) folderList.push(await decryptFolder(folder));
+  assertGen(gen); // discard everything if a lock happened mid-decrypt
+  state.ghostItems = items;
+  state.ghostTrashed = trashedItems;
+  state.ghostFolders = folderList;
+}
+
+function renderGhostView() {
+  dom.loadMoreWrap.hidden = true;
+  const parts = [];
+  parts.push(
+    h('div', { class: 'ghost-banner' }, [
+      h('div', { class: 'ghost-banner-head' }, [
+        h('span', { class: 'ghost-mark', text: t('ghost_banner') }),
+        h('span', { class: 'ghost-sub', text: t('ghost_banner_sub') }),
+        h('div', { class: 'ghost-banner-actions' }, [
+          h('button', {
+            class: 'btn btn-ghost btn-small',
+            type: 'button',
+            'data-action': 'ghost-new-folder',
+            text: t('ghost_new_folder'),
+          }),
+          h('button', {
+            class: 'btn btn-danger btn-small',
+            type: 'button',
+            'data-action': 'emergency-lock',
+            text: t('emergency_lock'),
+          }),
+          h('button', {
+            class: 'btn btn-ghost btn-small',
+            type: 'button',
+            'data-action': 'ghost-exit',
+            text: t('ghost_exit'),
+          }),
+        ]),
+      ]),
+      h('p', { class: 'ghost-note', text: t('ghost_banner_note') }),
+    ]),
+  );
+
+  if (!isUnlocked()) {
+    parts.push(
+      h('div', { class: 'empty empty-inline' }, [
+        h('h2', { text: t('ghost_locked_title') }),
+        h('p', { text: t('ghost_locked_text') }),
+        h('button', {
+          class: 'btn btn-primary',
+          type: 'button',
+          'data-action': 'ghost-unlock',
+          text: t('vault_unlock_btn'),
+        }),
+      ]),
+    );
+    dom.content.replaceChildren(...parts);
+    return;
+  }
+
+  if (state.ghostFolders.length) {
+    const chips = h('div', { class: 'ghost-folders', role: 'group', 'aria-label': t('ghost_folders') });
+    chips.append(
+      h('button', {
+        class: `ghost-chip${state.ghostFilter ? '' : ' is-active'}`,
+        type: 'button',
+        'data-action': 'ghost-filter',
+        'data-folder-id': '',
+        text: t('ghost_all'),
+      }),
+    );
+    for (const folder of state.ghostFolders) {
+      chips.append(
+        h('button', {
+          class: `ghost-chip${state.ghostFilter === folder.id ? ' is-active' : ''}`,
+          type: 'button',
+          'data-action': 'ghost-filter',
+          'data-folder-id': folder.id,
+          text: folder.name || t('level_ghost'),
+        }),
+      );
+    }
+    parts.push(chips);
+  }
+
+  const active = state.ghostItems.filter(
+    (entry) => !state.ghostFilter || entry.folderId === state.ghostFilter,
+  );
+  if (!active.length) {
+    parts.push(
+      h('div', { class: 'empty empty-inline' }, [
+        h('h2', { text: t('ghost_empty_title') }),
+        h('p', { text: t('ghost_empty_text') }),
+      ]),
+    );
+  } else {
+    parts.push(renderTabCollection(active));
+  }
+
+  const trashed = state.ghostTrashed.filter(
+    (entry) => !state.ghostFilter || entry.folderId === state.ghostFilter,
+  );
+  if (trashed.length) {
+    parts.push(h('h2', { class: 'ghost-trash-head', text: t('ghost_trash_head') }));
+    parts.push(renderTabCollection(trashed));
+  }
+
+  dom.content.replaceChildren(...parts);
+}
+
+/** Editable-entry resolution: authenticates and decrypts on demand. */
+async function resolveEditableEntry(entry) {
+  if (!entry || entryPrivacy(entry) === 'normal') return entry;
+  if (!isUnlocked()) {
+    state.pendingVaultAction = () => openEditDialog(entry);
+    openVaultUnlockDialog();
+    return null;
+  }
+  if (entry.url) return entry; // already decrypted (ghost view overlay)
+  const rows = await vault.listProtectedRows('protected');
+  const row = rows.tabs.find((r) => r.id === entry.id);
+  if (!row?.encrypted) return entry;
+  const payload = await decryptPrivate(row.id, 'tab', row.encrypted);
+  return { ...entry, ...payload, privacy: entryPrivacy(entry) };
+}
+
+/** Saves edits to a protected record by re-encrypting (no plaintext write). */
+async function saveProtectedEdit(entry, changes) {
+  const gen = await assertSession();
+  const previousPayload = {
+    title: entry.title || '',
+    url: entry.url || '',
+    hostname: entry.hostname || '',
+    note: entry.note || '',
+    tags: Array.isArray(entry.tags) ? [...entry.tags] : [],
+    folderName: entry.folderName || '',
+    faviconUrl: entry.faviconUrl || '',
+    readingStatus: entry.readingStatus || 'unread',
+    readLater: entry.readLater === true,
+    favorite: entry.favorite === true,
+    openedCount: entry.openedCount ?? null,
+    lastOpenedAt: entry.lastOpenedAt ?? null,
+    workspaceIds: Array.isArray(entry.workspaceIds) ? entry.workspaceIds : [],
+    protectedAt: entry.protectedAt,
+  };
+  const nextPayload = {
+    ...previousPayload,
+    title: changes.title,
+    note: changes.note,
+    tags: changes.tags,
+    readingStatus: changes.readingStatus,
+    readLater: changes.readLater,
+  };
+  const record = await encryptPrivate(entry.id, 'tab', nextPayload);
+  await decryptPrivate(entry.id, 'tab', record); // verify before commit
+  await vault.applyPrivacyChanges({
+    tabs: [{ id: entry.id, privacy: entryPrivacy(entry), encrypted: record }],
+  });
+  assertGen(gen);
+  pushUndo('protected edit', async () => {
+    try {
+      const gen2 = await assertSession();
+      const prevRecord = await encryptPrivate(entry.id, 'tab', previousPayload);
+      await vault.applyPrivacyChanges({
+        tabs: [{ id: entry.id, privacy: entryPrivacy(entry), encrypted: prevRecord }],
+      });
+      assertGen(gen2);
+      await load({ resetLimit: false });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: errText(error) };
+    }
+  });
+}
+
+// ------------------------------------------------------- security dashboard
+
+async function openSecurityDashboard() {
+  hideError(dom.securityError);
+  const status = state.vaultStatus || (await refreshVaultStatus(), state.vaultStatus);
+  dom.securityState.textContent = !status.enabled
+    ? t('security_state_off')
+    : status.unlocked
+      ? t('security_state_open')
+      : t('security_state_locked');
+
+  dom.securityAutolock.replaceChildren();
+  for (const minutes of AUTO_LOCK_OPTIONS) {
+    dom.securityAutolock.append(
+      h('option', {
+        value: String(minutes),
+        text: minutes === 0 ? t('autolock_close') : t('autolock_minutes', { n: minutes }),
+      }),
+    );
+  }
+  dom.securityAutolock.value = String(status.prefs?.autoLockMinutes ?? DEFAULT_AUTO_LOCK_MINUTES);
+  dom.securityAutolock.disabled = !status.enabled;
+  dom.securityGhostConceal.checked = status.prefs?.ghostConceal === true;
+  dom.securityLogoHold.checked = status.prefs?.logoHold !== false;
+  dom.securityChangePw.disabled = !status.unlocked;
+  dom.securityRecovery.disabled = !status.enabled;
+  dom.securityExportComplete.disabled = !status.enabled;
+  dom.securityEmergencyLock.disabled = !status.unlocked;
+
+  const pref = await readBackupReminder();
+  dom.securityBackupReminder.replaceChildren();
+  for (const interval of ['weekly', 'biweekly', 'monthly', 'off']) {
+    dom.securityBackupReminder.append(
+      h('option', {
+        value: interval,
+        text: t(`reminder_${interval}`),
+        selected: interval === pref.interval ? true : null,
+      }),
+    );
+  }
+  dom.securityBackupState.textContent = pref.lastBackupAt
+    ? t('reminder_last', {
+        when: localeDate(pref.lastBackupAt),
+        complete: pref.lastCompleteAt ? t('reminder_complete_yes') : t('reminder_complete_no'),
+      })
+    : t('reminder_never');
+
+  dom.dialogSecurity.showModal();
+}
+
+// ------------------------------------------------------------------ backups
+
+async function exportBackupComplete() {
+  dom.btnExportComplete.disabled = true;
+  try {
+    const backup = await vault.exportBackup(state.version, { includePrivate: true });
+    const hasPrivate = Boolean(backup.privateVault);
+    const total = backup.counts.tabs;
+    if (!total && !hasPrivate) {
+      showToast(t('Your vault is empty — nothing to export yet.'), { tone: 'error' });
+      return;
+    }
+    downloadJson(backup, `cofretabs-complete-backup-${fileTimestamp()}.json`);
+    await writeBackupReminder({ lastBackupAt: Date.now(), lastCompleteAt: Date.now() });
+    await checkBackupReminder();
+    showToast(t('export_complete_toast', { n: formatNumber(total) }));
+  } catch (error) {
+    showToast(error?.message || t('backup_failed'), { tone: 'error' });
+  } finally {
+    dom.btnExportComplete.disabled = false;
+  }
+}
+
+function downloadJson(backup, filename) {
+  const json = JSON.stringify(backup, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.rel = 'noopener';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+// ------------------------------------------------------------ import (039)
+
+function sameVaultConfig(a, b) {
+  return Boolean(a && b && a.kdf?.salt === b.kdf?.salt && a.wrap?.ct === b.wrap?.ct);
+}
+
+async function updateImportPrivateBlock(normalized) {
+  state.importHasPrivate = Boolean(normalized.privateVault);
+  state.importPrivateConfig = normalized.privateVault?.config ?? null;
+  dom.importPrivate.hidden = !state.importHasPrivate;
+  if (!state.importHasPrivate) return;
+  const storedRaw = await vault.getMeta('privateVault').catch(() => null);
+  const stored = storedRaw ? JSON.parse(storedRaw) : null;
+  state.importSameVault = sameVaultConfig(stored, state.importPrivateConfig);
+  const differs = Boolean(stored) && !state.importSameVault;
+  dom.importPrivateReplaceRow.hidden = !differs;
+  dom.importPrivatePassword.value = '';
+  const skip = document.querySelector('input[name="import-private-policy"][value="skip"]');
+  const replace = document.querySelector('input[name="import-private-policy"][value="replace"]');
+  if (replace) replace.checked = !differs; // only meaningful when replacing is needed
+  if (skip) skip.checked = Boolean(differs);
+}
+
+/** Proves the backup's ciphertext decrypts BEFORE anything is written. */
+async function verifyPrivateImport(password) {
+  const config = state.importPrivateConfig;
+  const alreadyProven = isUnlocked() && state.importSameVault;
+  if (alreadyProven) return true;
+  if (!password) return false;
+  await unlockWithPassword(password); // throws BAD_PASSWORD / RATE_LIMITED
+  const sample = state.importParsed?.privateVault?.tabs?.[0];
+  if (sample?.encrypted) {
+    await decryptPrivate(sample.id, 'tab', sample.encrypted); // must decrypt under THIS config
+  }
+  return true;
+}
+
+// --------------------------------------------------------------------- misc
+
+
+function togglePasswordReveal(button, input) {
+  const showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  button.textContent = showing ? t('pw_show') : t('pw_hide');
+  button.setAttribute('aria-pressed', showing ? 'false' : 'true');
 }

@@ -4,6 +4,63 @@ All notable changes to CofreTabs are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 29 December 2026
+
+The **Private Vault + Advanced Privacy Update (Tasks 028–054)**, published
+by explicit owner approval. Manual owner acceptance of Tasks 017–054 is
+recorded in `docs/FINAL-ACCEPTANCE-CHECKLIST.md`; an independent security
+review of the Private Vault has not been performed (see
+`docs/SECURITY-VERIFICATION.md`).
+
+### Added
+
+- **Private Vault (optional):** master password + AES-256-GCM envelope
+  encryption (PBKDF2-HMAC-SHA-256, 1M iterations, non-extractable session
+  key), setup/unlock/change-password dialogs, local rate limiting (never
+  destructive), auto-lock (window-close/1/5/15/30/60 min, timestamp-
+  rechecked), Emergency Lock with session-generation invalidation, and a
+  PRIVACY & SECURITY settings dashboard.
+- **LOCKED records:** encrypted pages/folders shown as generic
+  placeholders — title, URL, notes, tags, favicon and reading metadata are
+  ciphertext; ordinary writes to protected rows are refused.
+- **GHOST records + Ghost view:** excluded from every ordinary surface by
+  storage-level query filtering (library, search, stats, palette,
+  workspaces, panel, trash, counts); authenticated Ghost view with folder
+  chips, ghost trash and already-encrypted folder creation.
+- **Secret access:** `alt+shift+g` prompt shortcut, `/ghost` palette
+  command (concealable from suggestions), optional 2-second logo-hold, and
+  a documented settings route. All open the prompt only — never content.
+- **Recovery key:** optional256-bit Crockford-base32 key with checksum,
+  wrapping the same vault DEK via HKDF; generate/show-once/copy/save-to-
+  file/regenerate/revoke with explicit revocation limitations.
+- **Encrypted backups:** EXPORT COMPLETE BACKUP (normal rows + encrypted
+  protected rows + key wrappers); import verifies decryptability before
+  writing and refuses to merge ciphertext from a different vault
+  (`PRIVATE_POLICY`); ordinary backups contain normal records only.
+- **Backup reminders:** weekly/biweekly/monthly/off intervals with last-
+  backup state and an in-app overdue notice (no new permissions).
+- **Command palette:** `/ghost`, Emergency Lock and Privacy & security
+  commands; keyboard shortcuts `alt+shift+g` / `alt+shift+l`.
+- Security docs: `SECURITY-ARCHITECTURE.md`, `PRIVATE-VAULT.md`,
+  `GHOST-MODE.md`, `RECOVERY.md`, `SECURITY-VERIFICATION.md`.
+
+### Changed
+
+- **Backup schema v4** (additive `privateVault` section; v1–v3 import
+  unchanged; newer files rejected with `INCOMPATIBLE_SCHEMA`).
+- Shortcut validation now accepts Ctrl **or** Alt as the page-safe anchor;
+  Chrome's `ctrl+shift+h/j/u` added to the reserved table.
+- Palette "Save current / Save & close current" no longer uses a window
+  heuristic: one unambiguous target is used directly, multiple targets
+  open an explicit chooser, cancel means nothing happens.
+- Spanish pluralization fixed for selection counters ("1 seleccionada").
+
+### Security notes
+
+- Internal verification only — **independent security audit pending**;
+  see `SECURITY-VERIFICATION.md` for scope and residual risks.
+- Threat model and limitations: `docs/SECURITY-ARCHITECTURE.md`.
+
 ## [1.4.0] - 29 December 2026
 
 The **Productivity Update (Tasks 017–027)** — released as v1.4.0 together
@@ -318,7 +375,8 @@ Manual owner acceptance of Tasks 017–027 remains tracked in
 - Not published to GitHub or the Chrome Web Store; website not deployed.
 - Donation URL not configured (`TODO: ADD DONATION LINK`).
 
-[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/MadalinWolf/CofreTabs/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.4.0...v2.0.0
 [1.4.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MadalinWolf/CofreTabs/compare/v1.1.0...v1.2.0

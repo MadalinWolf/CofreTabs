@@ -33,6 +33,7 @@ test('initialises the database schema', async () => {
     active: 0,
     trashed: 0,
     total: 0,
+    locked: 0,
     folders: 0,
     favorites: 0,
     activeFolders: 0,

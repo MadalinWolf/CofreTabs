@@ -59,12 +59,28 @@
             <span class="nav-prompt" aria-hidden="true">&gt;</span>
             <span class="nav-label" data-i18n="nav_stats">STATS</span>
           </button>
+          <button class="nav-item" type="button" data-view="ghost" id="nav-ghost" hidden>
+            <span class="nav-prompt" aria-hidden="true">&gt;</span>
+            <span class="nav-label" data-i18n="nav_ghost">GHOST</span>
+            <span class="nav-count" id="nav-count-ghost">0</span>
+          </button>
           <button class="nav-item" type="button" data-view="trash">
             <span class="nav-prompt" aria-hidden="true">&gt;</span>
             <span class="nav-label">TRASH</span>
             <span class="nav-count" id="nav-count-trash">0</span>
           </button>
         </nav>
+
+        <section class="side-section" id="vault-section" aria-labelledby="side-vault-title">
+          <div class="side-head">
+            <h2 id="side-vault-title" data-i18n="vault_section">PRIVATE VAULT</h2>
+            <button class="side-new-folder" type="button" id="btn-security-dashboard" title="Privacy &amp; security settings" aria-label="Open privacy and security settings">
+              <span aria-hidden="true">&#9881;</span>
+            </button>
+          </div>
+          <div id="vault-status-row" class="vault-status-row"></div>
+          <p class="accent-status" id="vault-hint" data-i18n="vault_hint_off">Optional encrypted storage for private pages. Normal CofreTabs works without it.</p>
+        </section>
 
         <section class="side-section" id="keyboard-section" aria-labelledby="side-keyboard-title">
           <div class="side-head">
@@ -154,6 +170,8 @@
           </div>
           <button class="btn btn-ghost btn-block" type="button" id="btn-export">EXPORT BACKUP</button>
           <button class="btn btn-ghost btn-block" type="button" id="btn-import">IMPORT BACKUP</button>
+          <button class="btn btn-ghost btn-block" type="button" id="btn-export-complete" hidden data-i18n="export_complete">EXPORT COMPLETE BACKUP</button>
+          <p class="accent-status" id="backup-reminder" hidden></p>
           <button class="btn btn-ghost btn-block" type="button" id="btn-multi-save" data-i18n="multi_open">SAVE MULTIPLE</button>
           <button class="btn btn-ghost btn-block" type="button" id="btn-bookmark-import" data-i18n="bm_open">IMPORT BOOKMARKS</button>
           <a class="side-link" href="privacy.html">PRIVACY POLICY</a>
@@ -243,7 +261,7 @@
           <div class="storage-line" id="storage-line">0 saved · 0 folders</div>
           <div class="local-line"><span class="dot" aria-hidden="true">●</span> LOCAL ONLY · NO CLOUD</div>
           <div class="studio-line">
-            <span id="version-label">v1.4.0</span> ·
+            <span id="version-label">v2.0.0</span> ·
             <span>MADALINWOLF</span>
           </div>
         </footer>
@@ -377,6 +395,228 @@
     </div>
 
     <!-- Manual add -->
+    <!-- ============================================ Private Vault (029) === -->
+    <dialog class="dialog" id="dialog-vault-setup" aria-labelledby="vault-setup-title">
+      <form method="dialog" class="dialog-body" id="form-vault-setup" novalidate>
+        <div class="dialog-head">
+          <h2 id="vault-setup-title" data-i18n="vault_setup_title">SET UP PRIVATE VAULT</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="vault_setup_hint">Optional encrypted storage for private pages. Normal CofreTabs keeps working with or without it — nothing is encrypted until you choose to protect something.</p>
+        <label class="field">
+          <span class="field-label" data-i18n="vault_password">MASTER PASSWORD</span>
+          <input id="vault-password" type="password" autocomplete="new-password" minlength="10" maxlength="512" required aria-describedby="vault-strength" />
+          <button class="btn btn-ghost btn-small pw-reveal" type="button" id="vault-password-reveal" data-i18n="pw_show">SHOW</button>
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="vault_password_confirm">CONFIRM MASTER PASSWORD</span>
+          <input id="vault-password-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="512" required />
+        </label>
+        <p class="accent-status" id="vault-strength" aria-live="polite"></p>
+        <p class="dialog-hint" data-i18n="vault_pw_guidance">Use a long passphrase you can remember — 10+ characters, no composition rules. There is NO password hint and NO way to recover a forgotten password.</p>
+        <label class="field">
+          <span class="field-label" data-i18n="vault_autolock">AUTO-LOCK</span>
+          <select id="vault-autolock" aria-label="Automatic lock interval"></select>
+        </label>
+        <label class="checkbox-row field-check">
+          <input type="checkbox" id="vault-with-recovery" checked />
+          <span data-i18n="vault_generate_recovery">Generate a recovery key (recommended)</span>
+        </label>
+        <div class="permission-block">
+          <p class="dialog-hint" data-i18n="vault_limits">Read this: CofreTabs protects against casual access while the vault is locked. It does NOT protect against malware, a compromised device or browser profile, or forensic inspection of your disk. Encrypted records may reveal that private storage exists. Full details: docs/SECURITY-ARCHITECTURE.md.</p>
+        </div>
+        <p class="form-error" id="vault-setup-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="submit" id="vault-setup-submit" data-i18n="vault_setup_btn">CREATE PRIVATE VAULT</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="dialog-vault-unlock" aria-labelledby="vault-unlock-title">
+      <form method="dialog" class="dialog-body" id="form-vault-unlock" novalidate>
+        <div class="dialog-head">
+          <h2 id="vault-unlock-title" data-i18n="vault_unlock_title">UNLOCK PRIVATE VAULT</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <div id="unlock-password-group">
+          <label class="field">
+            <span class="field-label" data-i18n="vault_password">MASTER PASSWORD</span>
+            <input id="unlock-password" type="password" autocomplete="current-password" maxlength="512" required />
+            <button class="btn btn-ghost btn-small pw-reveal" type="button" id="unlock-password-reveal" data-i18n="pw_show">SHOW</button>
+          </label>
+        </div>
+        <div id="unlock-recovery-group" hidden>
+          <label class="field">
+            <span class="field-label" data-i18n="vault_recovery_key">RECOVERY KEY</span>
+            <input id="unlock-recovery" type="text" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="64" />
+          </label>
+          <p class="dialog-hint" data-i18n="vault_recovery_hint">Enter the recovery key you saved when the vault was created.</p>
+        </div>
+        <p class="accent-status" id="unlock-countdown" aria-live="polite" hidden></p>
+        <p class="form-error" id="unlock-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="unlock-toggle-mode" data-i18n="vault_use_recovery">USE RECOVERY KEY</button>
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="submit" id="unlock-submit" data-i18n="vault_unlock_btn">UNLOCK</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="dialog-vault-password" aria-labelledby="vault-password-title">
+      <form method="dialog" class="dialog-body" id="form-vault-password" novalidate>
+        <div class="dialog-head">
+          <h2 id="vault-password-title" data-i18n="vault_change_pw_title">CHANGE MASTER PASSWORD</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" data-i18n="vault_change_pw_hint">Your encrypted pages are NOT re-encrypted — only the key wrapper changes. Old backups keep working with the password they were created with.</p>
+        <label class="field">
+          <span class="field-label" data-i18n="vault_current_pw">CURRENT PASSWORD</span>
+          <input id="pw-current" type="password" autocomplete="current-password" required />
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="vault_new_pw">NEW PASSWORD</span>
+          <input id="pw-new" type="password" autocomplete="new-password" minlength="10" required />
+        </label>
+        <label class="field">
+          <span class="field-label" data-i18n="vault_password_confirm">CONFIRM MASTER PASSWORD</span>
+          <input id="pw-new-confirm" type="password" autocomplete="new-password" minlength="10" required />
+        </label>
+        <p class="accent-status" id="pw-change-strength" aria-live="polite"></p>
+        <p class="form-error" id="pw-change-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="submit" id="pw-change-submit" data-i18n="vault_change_pw_btn">CHANGE PASSWORD</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="dialog-vault-recovery" aria-labelledby="vault-recovery-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="vault-recovery-title" data-i18n="vault_recovery_title">RECOVERY KEY</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <div id="recovery-show-group" hidden>
+          <p class="dialog-hint" data-i18n="vault_recovery_show_hint">This key can unlock your Private Vault. Copy it now and store it somewhere safe — it is shown ONCE. Anyone with it can decrypt your protected pages.</p>
+          <div class="code-card">
+            <div class="code-card-head" data-i18n="recovery_file_head">recovery key // store it like a password</div>
+            <pre><code id="recovery-key-value"></code></pre>
+          </div>
+          <div class="dialog-actions">
+            <button class="btn btn-ghost" type="button" id="recovery-copy" data-i18n="copy">COPY</button>
+            <button class="btn btn-ghost" type="button" id="recovery-csv" data-i18n="recovery_save_file">SAVE TO FILE</button>
+            <button class="btn btn-primary" type="button" id="recovery-stored" data-i18n="recovery_stored">I HAVE STORED IT SAFELY</button>
+          </div>
+        </div>
+        <div id="recovery-manage-group">
+          <p class="dialog-hint" id="recovery-state"></p>
+          <div class="permission-block">
+            <p class="dialog-hint" data-i18n="recovery_revocation_limit">Regenerating creates a NEW key and stops the old one working here — but cannot invalidate copies of old backups that contain the old key wrapper. Lost password AND lost recovery key = unrecoverable data (by design; there is no backdoor).</p>
+          </div>
+          <label class="field" id="recovery-auth-field" hidden>
+            <span class="field-label" data-i18n="vault_current_pw">CURRENT PASSWORD</span>
+            <input id="recovery-auth-password" type="password" autocomplete="current-password" />
+          </label>
+          <p class="form-error" id="recovery-error" role="alert" hidden></p>
+          <div class="dialog-actions">
+            <button class="btn btn-ghost" type="button" id="recovery-disable" data-i18n="recovery_disable">REMOVE RECOVERY KEY</button>
+            <button class="btn btn-primary" type="button" id="recovery-regenerate" data-i18n="recovery_regenerate">GENERATE NEW KEY</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="dialog" id="dialog-protect" aria-labelledby="protect-title">
+      <form method="dialog" class="dialog-body" id="form-protect" novalidate>
+        <div class="dialog-head">
+          <h2 id="protect-title" data-i18n="protect_title">PROTECT ITEM</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <p class="dialog-hint" id="protect-target"></p>
+        <div class="field">
+          <span class="field-label" data-i18n="protect_level">PRIVACY LEVEL</span>
+          <label class="radio-row">
+            <input type="radio" name="protect-level" value="locked" checked />
+            <span><strong data-i18n="level_locked">LOCKED</strong> — <span data-i18n="level_locked_desc">visible as a generic locked placeholder; title, URL, notes and tags are encrypted.</span></span>
+          </label>
+          <label class="radio-row">
+            <input type="radio" name="protect-level" value="ghost" />
+            <span><strong data-i18n="level_ghost">GHOST</strong> — <span data-i18n="level_ghost_desc">hidden from every ordinary view, search, stats and the panel; only reachable after unlocking Ghost Mode.</span></span>
+          </label>
+        </div>
+        <div class="permission-block">
+          <p class="dialog-hint" data-i18n="protect_notice">Protected content is encrypted with AES-256-GCM on this device. Old plaintext copies (previous backups, browser database pages) are NOT erased. Protection needs the Private Vault to be unlocked.</p>
+        </div>
+        <p class="form-error" id="protect-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
+          <button class="btn btn-primary" type="submit" id="protect-submit" data-i18n="protect_btn">PROTECT</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="dialog" id="dialog-security" aria-labelledby="security-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="security-title" data-i18n="security_title">PRIVACY &amp; SECURITY</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="security_vault_state">VAULT STATE</span>
+          <p class="accent-status" id="security-state"></p>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="vault_autolock">AUTO-LOCK</span>
+          <select id="security-autolock" aria-label="Automatic lock interval"></select>
+          <p class="dialog-hint" data-i18n="security_autolock_note">The timer only runs inside CofreTabs windows — ordinary websites are never monitored. The vault also locks on browser restart and when this page closes.</p>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="security_ghost_access">GHOST ACCESS</span>
+          <label class="checkbox-row field-check">
+            <input type="checkbox" id="security-ghost-conceal" />
+            <span data-i18n="security_ghost_conceal">Hide the /ghost command from ordinary palette suggestions (it still works when typed)</span>
+          </label>
+          <label class="checkbox-row field-check">
+            <input type="checkbox" id="security-logo-hold" />
+            <span data-i18n="security_logo_hold">Allow holding the logo for 2 seconds to open the vault prompt</span>
+          </label>
+          <p class="dialog-hint" data-i18n="security_ghost_shortcuts">Shortcuts: Ghost prompt = alt+shift+g · Emergency Lock = alt+shift+l (both configurable under KEYBOARD). A shortcut or gesture only opens the prompt — it never unlocks by itself.</p>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="security_password">MASTER PASSWORD</span>
+          <div class="dialog-actions">
+            <button class="btn btn-ghost" type="button" id="security-change-pw" data-i18n="vault_change_pw_title">CHANGE MASTER PASSWORD</button>
+            <button class="btn btn-ghost" type="button" id="security-recovery" data-i18n="vault_recovery_title">RECOVERY KEY</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="security_backups">BACKUPS</span>
+          <div class="dialog-actions">
+            <button class="btn btn-ghost" type="button" id="security-export-normal" data-i18n="export_backup">EXPORT BACKUP</button>
+            <button class="btn btn-ghost" type="button" id="security-export-complete" data-i18n="export_complete">EXPORT COMPLETE BACKUP</button>
+          </div>
+          <label class="field">
+            <span class="field-label" data-i18n="backup_reminder_label">BACKUP REMINDER</span>
+            <select id="security-backup-reminder" aria-label="Backup reminder interval"></select>
+          </label>
+          <p class="dialog-hint" id="security-backup-state"></p>
+        </div>
+        <div class="field">
+          <span class="field-label" data-i18n="security_permissions">BROWSER PERMISSIONS</span>
+          <p class="dialog-hint" data-i18n="security_permissions_note">Required: activeTab + scripting (save the tab you ask for). Optional, requested only when used: tabs (multi-tab save, session capture) and bookmarks (direct bookmark import). No history access, no host permissions, ever.</p>
+        </div>
+        <div class="permission-block">
+          <p class="dialog-hint" data-i18n="security_limits">The Private Vault protects against casual access while locked. It does NOT protect against malware, compromised devices or browser profiles, malicious extensions, or forensic disk inspection — and Ghost Mode never erases browser history, downloads or already-open tabs. Not independently audited.</p>
+        </div>
+        <p class="form-error" id="security-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="security-emergency-lock" data-i18n="emergency_lock">EMERGENCY LOCK</button>
+          <button class="btn btn-primary" type="button" data-close-dialog data-i18n="close">CLOSE</button>
+        </div>
+      </div>
+    </dialog>
+
     <dialog class="dialog" id="dialog-add" aria-labelledby="dialog-add-title">
       <form method="dialog" class="dialog-body" id="form-add" novalidate>
         <div class="dialog-head">
@@ -459,6 +699,7 @@
         </div>
         <p class="form-error" id="edit-error" role="alert" hidden></p>
         <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="edit-protect" hidden data-i18n="protect_action">PROTECT…</button>
           <button class="btn btn-ghost" type="button" data-close-dialog>CANCEL</button>
           <button class="btn btn-primary" type="submit" id="edit-submit">&gt; SAVE CHANGES</button>
         </div>
@@ -587,6 +828,21 @@
           <input id="import-file" type="file" accept="application/json,.json" />
         </label>
         <div class="import-preview" id="import-preview" hidden></div>
+        <div class="permission-block" id="import-private" hidden>
+          <p class="dialog-hint" data-i18n="import_private_hint">This file contains an ENCRYPTED Private Vault (no plaintext private data). Enter its master password to verify it decrypts before anything is written.</p>
+          <label class="field">
+            <span class="field-label" data-i18n="import_private_pw">BACKUP MASTER PASSWORD</span>
+            <input id="import-private-password" type="password" autocomplete="off" maxlength="512" />
+          </label>
+          <label class="radio-row" id="import-private-replace-row" hidden>
+            <input type="radio" name="import-private-policy" value="replace" checked />
+            <span data-i18n="import_private_replace">REPLACE my local Private Vault with this backup's vault (local protected pages are deleted)</span>
+          </label>
+          <label class="radio-row">
+            <input type="radio" name="import-private-policy" value="skip" />
+            <span data-i18n="import_private_skip">Import normal data only — leave my Private Vault untouched</span>
+          </label>
+        </div>
         <fieldset class="field import-mode" id="import-mode-fieldset">
           <legend class="field-label">IMPORT MODE</legend>
           <label class="radio-row">

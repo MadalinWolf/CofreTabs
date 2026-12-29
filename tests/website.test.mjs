@@ -56,11 +56,11 @@ test('old entry points redirect to the new canonical page', () => {
 });
 
 test('the page keeps current and previous release downloads active', () => {
-  for (const version of ['v1.4.0', 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0']) {
+  for (const version of ['v2.0.0', 'v1.4.0', 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0']) {
     assert.match(page, new RegExp(`releases\\/tag\\/${version.replace('.', '\\.')}`), version);
   }
-  assert.match(page, /CofreTabs-v1\.4\.0\.zip/);
-  assert.match(page, /220\/220 passing/);
+  assert.match(page, /CofreTabs-v2\.0\.0\.zip/);
+  assert.match(page, /258\/258 passing/);
 });
 
 test('the gallery references many local, varied screenshots that exist on disk', () => {
@@ -98,8 +98,8 @@ test('every referenced website asset exists', async () => {
   }
 });
 
-test('the page documents the dev log from v1.0.0 to v1.4.0', () => {
-  for (const version of ['v1.4.0', 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0']) {
+test('the page documents the dev log from v1.0.0 to v2.0.0', () => {
+  for (const version of ['v2.0.0', 'v1.4.0', 'v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0']) {
     assert.match(page, new RegExp(`timeline-version">${version.replace('.', '\\.')}`), version);
   }
   assert.match(page, /id="devlog"/);

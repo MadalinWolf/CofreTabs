@@ -266,13 +266,17 @@ export class Vault {
     if (!key) return null;
     return this._read(['tabs'], async (tx) => {
       const matches = await requestToPromise(tx.objectStore('tabs').index('by_urlKey').getAll(key));
-      return matches.find((entry) => !entry.deletedAt) ?? null;
+      // Protected records keep no plaintext urlKey; the explicit privacy check
+      // is belt-and-braces against any oracle over private membership (I-ORACLE).
+      return matches.find((entry) => !entry.deletedAt && entryPrivacy(entry) === 'normal') ?? null;
     });
   }
 
   async getTabCounts() {
     return this._read(['tabs'], async (tx) => {
-      const all = await requestToPromise(tx.objectStore('tabs').getAll());
+      const all = (await requestToPromise(tx.objectStore('tabs').getAll())).filter(
+        (entry) => entryPrivacy(entry) !== 'ghost',
+      );
       return {
         active: all.filter((entry) => !entry.deletedAt).length,
         trashed: all.filter((entry) => Boolean(entry.deletedAt)).length,
@@ -289,24 +293,32 @@ export class Vault {
     return requestToPromise(tx.objectStore('tabs').getAll());
   }
 
-  async listFolders() {
+  async listFolders(scope = 'normal') {
     return this._read(['tabs', 'folders'], async (tx) => {
-      const [folders, tabs] = await Promise.all([this._allFolders(tx), this._allTabs(tx)]);
-      return withFavoritesFolder(decorateFolders(folders, tabs), tabs);
+      const [allFolders, allTabs] = await Promise.all([this._allFolders(tx), this._allTabs(tx)]);
+      const folders = allFolders.filter((folder) => inPrivacyScope(folder, scope));
+      const tabs = allTabs.filter((entry) => inPrivacyScope(entry, scope));
+      const decorated = decorateFolders(folders, tabs, { includeEncrypted: scope === 'ghost' });
+      return scope === 'ghost'
+        ? decorated
+        : withFavoritesFolder(decorated, tabs);
     });
   }
 
   async getStats() {
     return this._read(['tabs', 'folders'], async (tx) => {
       const [folders, tabs] = await Promise.all([this._allFolders(tx), this._allTabs(tx)]);
-      const active = tabs.filter((entry) => !entry.deletedAt);
-      const trashed = tabs.filter((entry) => Boolean(entry.deletedAt));
+      const visible = tabs.filter((entry) => entryPrivacy(entry) !== 'ghost');
+      const visibleFolders = folders.filter((folder) => entryPrivacy(folder) !== 'ghost');
+      const active = visible.filter((entry) => !entry.deletedAt);
+      const trashed = visible.filter((entry) => Boolean(entry.deletedAt));
       const timestamps = active.map((entry) => entry.createdAt).filter(Number.isFinite);
       return {
         active: active.length,
         trashed: trashed.length,
-        total: tabs.length,
-        folders: folders.length,
+        total: visible.length,
+        locked: active.filter((entry) => entryPrivacy(entry) === 'locked').length,
+        folders: visibleFolders.length,
         favorites: active.filter((entry) => entry.favorite === true).length,
         activeFolders: new Set(active.map((entry) => entry.folderId)).size,
         newestAt: timestamps.length ? Math.max(...timestamps) : null,
@@ -323,11 +335,16 @@ export class Vault {
    */
   async getPanelSnapshot(recentLimit = 5, folderLimit = 60, options = {}) {
     return this._read(['tabs', 'folders', 'workspaces'], async (tx) => {
-      const [folders, tabs, workspaces] = await Promise.all([
+      const [allFolders, allTabs, workspaces] = await Promise.all([
         this._allFolders(tx),
         this._allTabs(tx),
         this._allWorkspaces(tx),
       ]);
+      // The injected panel is an untrusted-adjacent surface: it only ever
+      // receives normal + locked (placeholder) records — never ghost (I-GHOST)
+      // and never ciphertext or decrypted private content.
+      const folders = allFolders.filter((folder) => entryPrivacy(folder) !== 'ghost');
+      const tabs = allTabs.filter((entry) => entryPrivacy(entry) !== 'ghost');
       const active = tabs.filter((entry) => !entry.deletedAt).sort((a, b) => b.createdAt - a.createdAt);
       const decorated = withFavoritesFolder(decorateFolders(folders, tabs), tabs);
       const parentIds = new Set(folders.map((folder) => folder.parentId).filter(Boolean));
@@ -436,17 +453,19 @@ export class Vault {
   }
 
   async search(query, options = {}) {
-    const { limit = 8, includeTrash = false } = options;
+    const { limit = 8, includeTrash = false, privacy = 'normal' } = options;
     const tokens = tokenize(query);
     if (!tokens.length) return [];
+    const scope = normalizePrivacyScope(privacy);
     return this._read(['tabs'], async (tx) => {
       const all = await this._allTabs(tx);
       return all
+        .filter((entry) => inPrivacyScope(entry, scope))
         .filter((entry) => (includeTrash ? true : !entry.deletedAt))
         .filter((entry) => matchesTokens(entry, tokens))
         .sort((a, b) => b.createdAt - a.createdAt)
         .slice(0, limit)
-        .map(publicEntry);
+        .map((entry) => publicEntry(entry, { includeEncrypted: scope === 'ghost' }));
     });
   }
 
@@ -460,16 +479,24 @@ export class Vault {
       filters = null,
       smart = null,
       workspaceId = null,
+      privacy = 'normal',
     } = options;
+    const scope = normalizePrivacyScope(privacy);
     const parsed = parseQuery(query);
     return this._read(['tabs', 'folders', 'tags', 'workspaces'], async (tx) => {
-      const [folders, tabs, tags, workspaces] = await Promise.all([
+      const [allFolders, allTabs, tags, workspaces] = await Promise.all([
         this._allFolders(tx),
         this._allTabs(tx),
         this._allTags(tx),
         this._allWorkspaces(tx),
       ]);
-      const decorated = withFavoritesFolder(decorateFolders(folders, tabs), tabs);
+      // Privacy scope (Batch 005): ordinary reads never see ghost records (I-GHOST).
+      const folders = allFolders.filter((folder) => inPrivacyScope(folder, scope));
+      const tabs = allTabs.filter((entry) => inPrivacyScope(entry, scope));
+      const decorated =
+        scope === 'ghost'
+          ? decorateFolders(folders, tabs, { includeEncrypted: true })
+          : withFavoritesFolder(decorateFolders(folders, tabs), tabs);
       const includeTrash = view === 'trash';
       let items = tabs.filter((entry) => (includeTrash ? Boolean(entry.deletedAt) : !entry.deletedAt));
 
@@ -534,10 +561,11 @@ export class Vault {
         query,
         sort,
         folderId,
+        privacy: scope,
         parsed,
         total,
-        items: limited.map(publicEntry),
-        folders: visibleFolders.map(publicFolder),
+        items: limited.map((entry) => publicEntry(entry, { includeEncrypted: scope === 'ghost' })),
+        folders: visibleFolders.map((folder) => publicFolder(folder, { includeEncrypted: scope === 'ghost' })),
         workspace: workspace ? this.publicWorkspace(workspace) : null,
         stats: {
           active: tabs.filter((entry) => !entry.deletedAt).length,
@@ -583,6 +611,12 @@ export class Vault {
       if (typeof folderId === 'string' && folderId) {
         const target = folders.find((folder) => folder.id === folderId);
         if (!target) throw new VaultError('FOLDER_NOT_FOUND', 'That destination folder no longer exists.');
+        if (entryPrivacy(target) !== 'normal') {
+          throw new VaultError(
+            'PROTECTED_RECORD',
+            'That folder is protected — unlock the Private Vault to save into it.',
+          );
+        }
         materialized = { folder: target, created: false };
       } else {
         materialized = findOrCreateFolder(folders, classification.folderKey, classification.folderName);
@@ -648,6 +682,18 @@ export class Vault {
       const folderStore = tx.objectStore('folders');
       const entry = await requestToPromise(tabStore.get(id));
       if (!entry) throw new VaultError('NOT_FOUND', 'That saved tab no longer exists.');
+      if (entryPrivacy(entry) !== 'normal') {
+        throw new VaultError('PROTECTED_RECORD', 'Unlock the Private Vault to change this protected item.');
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'folderId') && changes.folderId) {
+        const target = await requestToPromise(folderStore.get(changes.folderId));
+        if (target && entryPrivacy(target) !== 'normal') {
+          throw new VaultError(
+            'PROTECTED_RECORD',
+            'That folder is protected — unlock the Private Vault to move items into it.',
+          );
+        }
+      }
 
       if (Object.prototype.hasOwnProperty.call(changes, 'title')) {
         entry.title = cleanText(changes.title, MAX_TITLE) || entry.hostname;
@@ -727,30 +773,54 @@ export class Vault {
     return this._write(['folders'], async (tx) => {
       const folderStore = tx.objectStore('folders');
       const folders = await this._allFolders(tx);
-      const clash = folders.find((candidate) => candidate.name.toLowerCase() === cleanName.toLowerCase());
+      const clash = folders.find(
+        (candidate) =>
+          entryPrivacy(candidate) === 'normal' &&
+          candidate.name.toLowerCase() === cleanName.toLowerCase(),
+      );
       if (clash) {
         throw new VaultError('DUPLICATE_NAME', `A folder is already called "${clash.name}".`);
       }
+      let parent = null;
       if (requestedParent) {
         const check = validateParentMove(folders, null, requestedParent);
         if (!check.ok) throw new VaultError(check.code, check.error);
+        parent = folders.find((candidate) => candidate.id === requestedParent) || null;
+      }
+
+      // Privacy inheritance (Tasks 032/034): a child can never be less
+      // protected than its parent; creating inside a protected parent
+      // REQUIRES the caller (authenticated orchestrator) to supply ciphertext.
+      const parentPrivacy = parent ? entryPrivacy(parent) : 'normal';
+      const LEVEL_RANK = { normal: 0, locked: 1, ghost: 2 };
+      let privacy = normalizePrivacyLevel(options.privacy);
+      if (LEVEL_RANK[privacy] < LEVEL_RANK[parentPrivacy]) privacy = parentPrivacy;
+      if (privacy !== 'normal') {
+        assertEncryptedRecord(options.encrypted);
+      } else if (options.encrypted) {
+        throw new VaultError('INVALID_ENCRYPTED', 'A normal folder cannot carry encrypted content.');
       }
 
       const timestamp = now();
-      const id = newId('folder');
+      // Optional caller-generated id: protected folders are encrypted under
+      // their id (AAD) before the row exists, so the id must be known first.
+      const id =
+        typeof options.id === 'string' && options.id ? options.id : newId('folder');
       const folder = {
         id,
         key: `custom:${id}`,
-        name: cleanName,
+        // Protected folders store no plaintext identifying metadata.
+        name: privacy === 'normal' ? cleanName : '',
         type: 'custom',
         // Hierarchy (Task007): missing/null parent = root level.
         parentId: requestedParent,
         sortOrder: null,
         pinned: false,
         pinnedOrder: null,
-        icon: null,
+        icon: privacy === 'normal' ? null : null,
         createdAt: timestamp,
         updatedAt: timestamp,
+        ...(privacy !== 'normal' ? { privacy, encrypted: options.encrypted } : {}),
       };
       await requestToPromise(folderStore.add(folder));
       return publicFolder(folder);
@@ -924,7 +994,9 @@ export class Vault {
     return this._write(['tabs', 'workspaces'], async (tx) => {
       const store = tx.objectStore('tabs');
       const all = await this._allTabs(tx);
-      const trashed = all.filter((entry) => Boolean(entry.deletedAt));
+      // Ordinary empty-trash never touches ghost records (they live in the
+      // authenticated private trash only).
+      const trashed = all.filter((entry) => Boolean(entry.deletedAt) && entryPrivacy(entry) !== 'ghost');
       for (const entry of trashed) {
         await requestToPromise(store.delete(entry.id));
       }
@@ -942,10 +1014,16 @@ export class Vault {
       const tabStore = tx.objectStore('tabs');
       const folder = await requestToPromise(folderStore.get(id));
       if (!folder) throw new VaultError('FOLDER_NOT_FOUND', 'That folder no longer exists.');
+      if (entryPrivacy(folder) !== 'normal') {
+        throw new VaultError('PROTECTED_RECORD', 'Unlock the Private Vault to rename this protected folder.');
+      }
 
       const folders = await this._allFolders(tx);
       const clash = folders.find(
-        (candidate) => candidate.id !== id && candidate.name.toLowerCase() === name.toLowerCase(),
+        (candidate) =>
+          candidate.id !== id &&
+          entryPrivacy(candidate) === 'normal' &&
+          candidate.name.toLowerCase() === name.toLowerCase(),
       );
       if (clash) {
         throw new VaultError('DUPLICATE_NAME', `Another folder is already called "${clash.name}".`);
@@ -957,7 +1035,9 @@ export class Vault {
 
       const tabs = await this._allTabs(tx);
       for (const entry of tabs) {
-        if (entry.folderId === id) {
+        // Protected children keep their scrubbed plaintext (folderName lives
+        // inside their encrypted payload / is rendered as a placeholder).
+        if (entry.folderId === id && entryPrivacy(entry) === 'normal') {
           entry.folderName = name;
           await requestToPromise(tabStore.put(entry));
         }
@@ -980,6 +1060,9 @@ export class Vault {
       const folderStore = tx.objectStore('folders');
       const folder = await requestToPromise(folderStore.get(id));
       if (!folder) throw new VaultError('FOLDER_NOT_FOUND', 'That folder no longer exists.');
+      if (entryPrivacy(folder) !== 'normal') {
+        throw new VaultError('PROTECTED_RECORD', 'Unlock the Private Vault to restyle this protected folder.');
+      }
 
       if (Object.prototype.hasOwnProperty.call(changes, 'color')) {
         folder.color = normalizeFolderColor(changes.color);
@@ -1224,6 +1307,9 @@ export class Vault {
       const tabStore = tx.objectStore('tabs');
       const entry = await requestToPromise(tabStore.get(id));
       if (!entry) throw new VaultError('NOT_FOUND', 'That saved tab no longer exists.');
+      if (entryPrivacy(entry) !== 'normal') {
+        throw new VaultError('PROTECTED_RECORD', 'Unlock the Private Vault to change tags on a protected item.');
+      }
       const known = new Set((await this._allTags(tx)).map((tag) => tag.id));
       for (const tagId of ids) {
         if (!known.has(tagId)) throw new VaultError('TAG_NOT_FOUND', 'One of the tags no longer exists.');
@@ -1324,11 +1410,24 @@ export class Vault {
       if (typeof changes.folderId === 'string' && changes.folderId) {
         targetFolder = await requestToPromise(folderStore.get(changes.folderId));
         if (!targetFolder) throw new VaultError('FOLDER_NOT_FOUND', 'That folder no longer exists.');
+        if (entryPrivacy(targetFolder) !== 'normal') {
+          throw new VaultError(
+            'PROTECTED_RECORD',
+            'That folder is protected — unlock the Private Vault to move items into it.',
+          );
+        }
       }
       const timestamp = now();
       const missing = [];
       let updated = 0;
+      let protectedSkipped = 0;
       for (const id of idList) {
+        // Protected rows are never written by ordinary bulk operations (I-PLAIN).
+        const probe = await requestToPromise(tabStore.get(id));
+        if (probe && entryPrivacy(probe) !== 'normal') {
+          protectedSkipped += 1;
+          continue;
+        }
         const entry = await requestToPromise(tabStore.get(id));
         if (!entry) {
           missing.push(id);
@@ -1345,7 +1444,7 @@ export class Vault {
         await requestToPromise(tabStore.put(entry));
         updated += 1;
       }
-      return { updated, missing };
+      return { updated, missing, protectedSkipped };
     });
   }
 
@@ -1524,11 +1623,14 @@ export class Vault {
   /** All workspaces with effective tab counts (direct + assigned folders). */
   async listWorkspaces() {
     return this._read(['workspaces', 'tabs', 'folders'], async (tx) => {
-      const [workspaces, tabs, folders] = await Promise.all([
+      const [workspaces, allTabs, allFolders] = await Promise.all([
         this._allWorkspaces(tx),
         this._allTabs(tx),
         this._allFolders(tx),
       ]);
+      // Counts reflect the ordinary view only — ghost membership never shows.
+      const tabs = allTabs.filter((entry) => entryPrivacy(entry) !== 'ghost');
+      const folders = allFolders.filter((folder) => entryPrivacy(folder) !== 'ghost');
       return workspaces
         .sort((a, b) => a.createdAt - b.createdAt)
         .map((workspace) =>
@@ -1902,17 +2004,264 @@ export class Vault {
     });
   }
 
-  async exportBackup(appVersion = '1.0.0') {
-    const { folders, tabs, tags, workspaces, sessions } = await this._read(
+  /**
+   * Raw rows for a folder subtree (self + descendant folders and their
+   * tabs) — the authenticated orchestrator uses this to cascade protection.
+   */
+  async getFolderTreeRows(folderId) {
+    return this._read(['tabs', 'folders'], async (tx) => {
+      const [folders, tabs] = await Promise.all([this._allFolders(tx), this._allTabs(tx)]);
+      const ids = new Set([folderId]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        for (const folder of folders) {
+          if (folder.parentId && ids.has(folder.parentId) && !ids.has(folder.id)) {
+            ids.add(folder.id);
+            grew = true;
+          }
+        }
+      }
+      return {
+        folders: folders.filter((folder) => ids.has(folder.id)),
+        tabs: tabs.filter((tab) => tab.folderId && ids.has(tab.folderId)),
+      };
+    });
+  }
+
+  /**
+   * Raw protected rows for the authenticated private flows (unprotect reads).
+   * scope: 'locked' | 'ghost' | 'protected' (both).
+   */
+  async listProtectedRows(scope = 'protected') {
+    return this._read(['tabs', 'folders'], async (tx) => {
+      const [folders, tabs] = await Promise.all([this._allFolders(tx), this._allTabs(tx)]);
+      const match = (row) => {
+        const privacy = entryPrivacy(row);
+        if (scope === 'protected') return privacy !== 'normal';
+        return privacy === scope;
+      };
+      return { folders: folders.filter(match), tabs: tabs.filter(match) };
+    });
+  }
+
+  /**
+   * Atomic privacy transitions (Tasks 031–034). ONE transaction — every
+   * input is pre-validated before the first write (I-TRANSACTION), so an
+   * interrupted migration never leaves a record half-protected.
+   *
+   * changes.tabs:    [{ id, privacy, encrypted, fields?, restoreWorkspaceIds? }]
+   * changes.folders: [{ id, privacy, encrypted, fields? }]
+   *  - privacy 'locked'|'ghost' requires a structurally valid ciphertext
+   *    record and `fields` holding the SCRUBBED plaintext values.
+   *  - privacy 'normal' requires encrypted === null and `fields` holding the
+   *    restored plaintext values (from an authenticated decrypt).
+   * Workspace references are stripped on protect and restored on unprotect.
+   */
+  async applyPrivacyChanges({ tabs = [], folders = [] } = {}) {
+    const tabChanges = Array.isArray(tabs) ? tabs : [];
+    const folderChanges = Array.isArray(folders) ? folders : [];
+    const validate = (change, fieldsWhitelist, kind) => {
+      const level = normalizePrivacyLevel(change.privacy);
+      if (level === 'normal') {
+        if (change.encrypted != null) {
+          throw new VaultError('INVALID_ENCRYPTED', 'A normal record cannot carry encrypted content.');
+        }
+      } else {
+        assertEncryptedRecord(change.encrypted);
+      }
+      const fields = change.fields && typeof change.fields === 'object' ? change.fields : {};
+      for (const key of Object.keys(fields)) {
+        if (!fieldsWhitelist.includes(key)) {
+          throw new VaultError('INVALID_TAB', `Field "${key}" cannot be written by a privacy transition.`);
+        }
+      }
+      if (kind === 'tab' && fields.tags !== undefined && !Array.isArray(fields.tags)) {
+        throw new VaultError('INVALID_TAB', 'Tag lists must be arrays.');
+      }
+      return { level, fields };
+    };
+    const validatedTabs = tabChanges.map((change) => ({ change, ...validate(change, TAB_PROTECTED_FIELDS, 'tab') }));
+    const validatedFolders = folderChanges.map((change) => ({
+      change,
+      ...validate(change, FOLDER_PROTECTED_FIELDS, 'folder'),
+    }));
+
+    return this._write(['tabs', 'folders', 'workspaces'], async (tx) => {
+      const tabStore = tx.objectStore('tabs');
+      const folderStore = tx.objectStore('folders');
+      const wsStore = tx.objectStore('workspaces');
+      const workspaces = await this._allWorkspaces(tx);
+
+      for (const { change, level, fields } of validatedFolders) {
+        const folder = await requestToPromise(folderStore.get(change.id));
+        if (!folder) throw new VaultError('FOLDER_NOT_FOUND', 'That folder no longer exists.');
+        Object.assign(folder, fields);
+        if (level === 'normal') {
+          delete folder.encrypted;
+          delete folder.privacy;
+        } else {
+          folder.privacy = level;
+          folder.encrypted = change.encrypted;
+        }
+        if (level !== 'normal') {
+          // Strip plaintext workspace membership for protected folders.
+          for (const workspace of workspaces) {
+            if (Array.isArray(workspace.folderIds) && workspace.folderIds.includes(folder.id)) {
+              workspace.folderIds = workspace.folderIds.filter((id) => id !== folder.id);
+              workspace.updatedAt = now();
+              await requestToPromise(wsStore.put(workspace));
+            }
+          }
+        } else if (Array.isArray(change.restoreWorkspaceIds)) {
+          for (const workspace of workspaces) {
+            if (
+              change.restoreWorkspaceIds.includes(workspace.id) &&
+              Array.isArray(workspace.folderIds) &&
+              !workspace.folderIds.includes(folder.id)
+            ) {
+              workspace.folderIds = [...workspace.folderIds, folder.id];
+              workspace.updatedAt = now();
+              await requestToPromise(wsStore.put(workspace));
+            }
+          }
+        }
+        folder.updatedAt = now();
+        await requestToPromise(folderStore.put(folder));
+      }
+
+      for (const { change, level, fields } of validatedTabs) {
+        const entry = await requestToPromise(tabStore.get(change.id));
+        if (!entry) throw new VaultError('NOT_FOUND', 'That saved tab no longer exists.');
+        Object.assign(entry, fields);
+        if (level === 'normal') {
+          delete entry.encrypted;
+          delete entry.privacy; // legacy-normal shape (entryPrivacy → 'normal')
+        } else {
+          entry.privacy = level;
+          entry.encrypted = change.encrypted;
+        }
+        if (level !== 'normal') {
+          for (const workspace of workspaces) {
+            if (Array.isArray(workspace.tabIds) && workspace.tabIds.includes(entry.id)) {
+              workspace.tabIds = workspace.tabIds.filter((id) => id !== entry.id);
+              workspace.updatedAt = now();
+              await requestToPromise(wsStore.put(workspace));
+            }
+          }
+        } else if (Array.isArray(change.restoreWorkspaceIds)) {
+          for (const workspace of workspaces) {
+            if (
+              change.restoreWorkspaceIds.includes(workspace.id) &&
+              Array.isArray(workspace.tabIds) &&
+              !workspace.tabIds.includes(entry.id)
+            ) {
+              workspace.tabIds = [...workspace.tabIds, entry.id];
+              workspace.updatedAt = now();
+              await requestToPromise(wsStore.put(workspace));
+            }
+          }
+        }
+        entry.updatedAt = now();
+        await requestToPromise(tabStore.put(entry));
+      }
+
+      return { tabs: validatedTabs.length, folders: validatedFolders.length };
+    });
+  }
+
+  /**
+   * Creates a record directly in a protected state (single transaction) —
+   * used by the authenticated ghost interface so new private content never
+   * exists as plaintext, even for an instant.
+   */
+  async createProtectedTab({ id = null, folderId = null, privacy, encrypted, createdAt = null } = {}) {
+    const level = normalizePrivacyLevel(privacy);
+    if (level === 'normal') throw new VaultError('INVALID_TAB', 'Use saveTab for normal records.');
+    assertEncryptedRecord(encrypted);
+    // The caller encrypts under this exact id first (AAD binds the id), so
+    // the id must be chosen BEFORE the ciphertext exists.
+    if (typeof id !== 'string' || !id) {
+      throw new VaultError('INVALID_TAB', 'Protected records need a pre-generated id.');
+    }
+    return this._write(['tabs', 'folders'], async (tx) => {
+      const tabStore = tx.objectStore('tabs');
+      const folderStore = tx.objectStore('folders');
+      let resolvedFolderId = null;
+      let folderPrivacy = 'normal';
+      if (typeof folderId === 'string' && folderId) {
+        const folder = await requestToPromise(folderStore.get(folderId));
+        if (!folder) throw new VaultError('FOLDER_NOT_FOUND', 'That folder no longer exists.');
+        folderPrivacy = entryPrivacy(folder);
+        resolvedFolderId = folder.id;
+      }
+      if (level === 'ghost' && folderPrivacy !== 'ghost') {
+        throw new VaultError('PROTECTED_RECORD', 'Ghost pages must live in a Ghost folder.');
+      }
+      if (folderPrivacy === 'ghost' && level !== 'ghost') {
+        throw new VaultError('PROTECTED_RECORD', 'Pages inside a Ghost folder stay in Ghost Mode.');
+      }
+      const timestamp = typeof createdAt === 'number' ? createdAt : now();
+      const record = {
+        id,
+        title: '',
+        url: '',
+        urlKey: '',
+        hostname: '',
+        folderId: resolvedFolderId,
+        folderName: '',
+        note: '',
+        faviconUrl: '',
+        favorite: false,
+        tags: [],
+        sortOrder: null,
+        readingStatus: 'unread',
+        readLater: false,
+        lastOpenedAt: null,
+        openedCount: null,
+        privacy: level,
+        encrypted,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        deletedAt: null,
+      };
+      await requestToPromise(tabStore.add(record));
+      return publicEntry(record, { includeEncrypted: true });
+    });
+  }
+
+  async exportBackup(appVersion = '1.0.0', { includePrivate = false } = {}) {
+    const { folders, tabs, protectedTabs, protectedFolders, tags, workspaces, sessions } = await this._read(
       ['tabs', 'folders', 'tags', 'workspaces', 'sessions'],
-      async (tx) => ({
-        folders: await this._allFolders(tx),
-        tabs: await this._allTabs(tx),
-        tags: await this._allTags(tx),
-        workspaces: await this._allWorkspaces(tx),
-        sessions: await this._allSessions(tx),
-      }),
+      async (tx) => {
+        const allFolders = await this._allFolders(tx);
+        const allTabs = await this._allTabs(tx);
+        const isProtected = (row) => entryPrivacy(row) !== 'normal';
+        // Top-level rows are ALWAYS normal records; protected rows travel
+        // only inside the encrypted privateVault section (Task 039).
+        return {
+          folders: allFolders.filter((row) => !isProtected(row)),
+          tabs: allTabs.filter((row) => !isProtected(row)),
+          protectedTabs: includePrivate ? allTabs.filter(isProtected) : [],
+          protectedFolders: includePrivate ? allFolders.filter(isProtected) : [],
+          tags: await this._allTags(tx),
+          workspaces: await this._allWorkspaces(tx),
+          sessions: await this._allSessions(tx),
+        };
+      },
     );
+    let privateVault = null;
+    if (includePrivate) {
+      try {
+        const raw = await this.getMeta('privateVault');
+        const config = raw ? JSON.parse(raw) : null;
+        if (config) {
+          privateVault = { config, tabs: protectedTabs, folders: protectedFolders };
+        }
+      } catch {
+        privateVault = null;
+      }
+    }
     const [smartRaw, theme, accents, density, language, shortcuts, activity] = await Promise.all([
       this.getMeta('smartFolders').catch(() => null),
       this.getMeta('theme').catch(() => null),
@@ -1951,6 +2300,7 @@ export class Vault {
       smartFolders,
       workspaces,
       sessions,
+      privateVault,
       language: ['auto', 'en', 'es'].includes(language) ? language : 'auto',
       shortcuts: shortcutMap,
       activity: activityMap,
@@ -1959,12 +2309,41 @@ export class Vault {
     });
   }
 
-  async importBackup(payload, mode = 'merge') {
+  async importBackup(payload, mode = 'merge', { includePrivate = false } = {}) {
     if (mode !== 'merge' && mode !== 'replace') {
       throw new VaultError('INVALID_MODE', 'Choose either merge or replace.');
     }
     const normalized = normalizeBackupData(payload);
     const timestamp = now();
+
+    // Private Vault restore policy (Task 039): ciphertext encrypted under
+    // unknown keys is never silently mixed. The caller has already proven
+    // decryptability (pre-flight auth) before passing includePrivate.
+    const hasPrivate = Boolean(normalized.privateVault);
+    const importPrivate = hasPrivate && includePrivate;
+    const incomingConfig = hasPrivate ? normalized.privateVault.config : null;
+    if (importPrivate) {
+      const storedRaw = await this.getMeta('privateVault').catch(() => null);
+      const storedConfig = storedRaw ? JSON.parse(storedRaw) : null;
+      if (mode === 'merge') {
+        const sameVault =
+          storedConfig &&
+          incomingConfig &&
+          storedConfig.kdf?.salt === incomingConfig.kdf?.salt &&
+          storedConfig.wrap?.ct === incomingConfig.wrap?.ct;
+        if (!sameVault) {
+          throw new VaultError(
+            'PRIVATE_POLICY',
+            'This backup carries a different Private Vault. Choose REPLACE to switch to it (merge would mix ciphertext under different keys).',
+          );
+        }
+      } else {
+        // Replace rewrites the vault config first: it was authenticated in
+        // the caller's pre-flight, so a later failure cannot orphan records
+        // under a lost key (the new config matches the incoming rows).
+        await this.setMeta('privateVault', JSON.stringify(incomingConfig));
+      }
+    }
 
     const result = await this._write(['tabs', 'folders', 'tags', 'workspaces', 'sessions'], async (tx) => {
       const tabStore = tx.objectStore('tabs');
@@ -1976,11 +2355,21 @@ export class Vault {
       let existingTabs = await this._allTabs(tx);
       let existingFolders = await this._allFolders(tx);
       let existingTags = await this._allTags(tx);
-      const removedExisting = mode === 'replace' ? existingTabs.length : 0;
+      let removedExisting = 0;
 
       if (mode === 'replace') {
-        for (const entry of existingTabs) await requestToPromise(tabStore.delete(entry.id));
-        for (const folder of existingFolders) await requestToPromise(folderStore.delete(folder.id));
+        // An ordinary replace never destroys protected records; a complete
+        // replace (importPrivate) swaps them for the backup's rows.
+        const wipe = (row) => importPrivate || entryPrivacy(row) === 'normal';
+        for (const entry of existingTabs) {
+          if (wipe(entry)) {
+            await requestToPromise(tabStore.delete(entry.id));
+            removedExisting += 1;
+          }
+        }
+        for (const folder of existingFolders) {
+          if (wipe(folder)) await requestToPromise(folderStore.delete(folder.id));
+        }
         for (const tag of existingTags) await requestToPromise(tagStore.delete(tag.id));
         for (const workspace of await this._allWorkspaces(tx)) {
           await requestToPromise(workspaceStore.delete(workspace.id));
@@ -1988,8 +2377,8 @@ export class Vault {
         for (const session of await this._allSessions(tx)) {
           await requestToPromise(sessionStore.delete(session.id));
         }
-        existingTabs = [];
-        existingFolders = [];
+        existingTabs = (await this._allTabs(tx)).filter((row) => entryPrivacy(row) !== 'normal');
+        existingFolders = (await this._allFolders(tx)).filter((row) => entryPrivacy(row) !== 'normal');
         existingTags = [];
       }
 
@@ -2145,6 +2534,35 @@ export class Vault {
         imported += 1;
       }
 
+      // ---- Private Vault rows (Task 039): arrive already scrubbed and
+      // encrypted; ids dedupe on merge, replace starts from a clean slate.
+      let privateTabsImported = 0;
+      let privateFoldersImported = 0;
+      if (importPrivate) {
+        const existingIds = new Set(existingTabs.map((row) => row.id));
+        for (const raw of normalized.privateVault.tabs) {
+          let id = raw.id;
+          if (existingIds.has(id)) {
+            if (mode === 'merge') continue;
+            id = newId('tab');
+          }
+          await requestToPromise(tabStore.add({ ...raw, id }));
+          existingIds.add(id);
+          privateTabsImported += 1;
+        }
+        const existingFolderIds = new Set(existingFolders.map((row) => row.id));
+        for (const raw of normalized.privateVault.folders) {
+          let id = raw.id;
+          if (existingFolderIds.has(id)) {
+            if (mode === 'merge') continue;
+            id = newId('folder');
+          }
+          await requestToPromise(folderStore.add({ ...raw, id }));
+          existingFolderIds.add(id);
+          privateFoldersImported += 1;
+        }
+      }
+
       // ---- sessions (Task020): URL snapshots, validated, id-deduped ------
       const existingSessionIds = new Set((await this._allSessions(tx)).map((session) => session.id));
       let sessionsImported = 0;
@@ -2228,6 +2646,8 @@ export class Vault {
         tagsStored: existingTags.length,
         sessionsImported,
         workspacesImported,
+        privateTabsImported,
+        privateFoldersImported,
       };
     });
 
@@ -2304,10 +2724,14 @@ export class Vault {
   }
 
   /** Used by tests and by a future "reset vault" action. Not exposed in v1 UI. */
-  async clearAll() {
+  async clearAll({ includeProtected = false } = {}) {
     return this._write(['tabs', 'folders'], async (tx) => {
-      const tabs = await this._allTabs(tx);
-      const folders = await this._allFolders(tx);
+      const tabs = (await this._allTabs(tx)).filter(
+        (entry) => includeProtected || entryPrivacy(entry) === 'normal',
+      );
+      const folders = (await this._allFolders(tx)).filter(
+        (folder) => includeProtected || entryPrivacy(folder) === 'normal',
+      );
       for (const entry of tabs) await requestToPromise(tx.objectStore('tabs').delete(entry.id));
       for (const folder of folders) await requestToPromise(tx.objectStore('folders').delete(folder.id));
       return { tabs: tabs.length, folders: folders.length };
@@ -2434,7 +2858,7 @@ function sortEntries(entries, sort) {
   }
 }
 
-function decorateFolders(folders, tabs) {
+function decorateFolders(folders, tabs, { includeEncrypted = false } = {}) {
   const counts = new Map();
   const lastSaved = new Map();
   for (const entry of tabs) {
@@ -2444,11 +2868,11 @@ function decorateFolders(folders, tabs) {
     const previous = lastSaved.get(entry.folderId) ?? 0;
     if (entry.createdAt > previous) lastSaved.set(entry.folderId, entry.createdAt);
   }
-  // Manual order (sortOrder, nulls last) then name â€” the same comparator the
+  // Manual order (sortOrder, nulls last) then name — the same comparator the
   // sidebar tree and DnD reordering use, so every folder surface agrees.
   return sortFolderSiblings(
     folders.map((folder) => ({
-      ...publicFolder(folder),
+      ...publicFolder(folder, { includeEncrypted }),
       count: counts.get(folder.id) ?? 0,
       lastSavedAt: lastSaved.get(folder.id) ?? null,
     })),
@@ -2473,7 +2897,64 @@ function withFavoritesFolder(decoratedFolders, tabs) {
   return [favorites, ...decoratedFolders];
 }
 
-function publicFolder(folder) {
+// ----------------------------------------------------- privacy levels (005)
+
+export const PRIVACY_LEVELS = ['normal', 'locked', 'ghost'];
+
+/** Legacy records without the field are normal. */
+export function entryPrivacy(entry) {
+  return PRIVACY_LEVELS.includes(entry && entry.privacy) ? entry.privacy : 'normal';
+}
+
+/** 'normal' scope = normal + locked (locked shows as a placeholder);
+ *  'ghost' scope = ghost records only. Enforced at the storage layer (I-GHOST). */
+function inPrivacyScope(entry, scope) {
+  const privacy = entryPrivacy(entry);
+  return scope === 'ghost' ? privacy === 'ghost' : privacy !== 'ghost';
+}
+
+function normalizePrivacyScope(value) {
+  return value === 'ghost' ? 'ghost' : 'normal';
+}
+
+/** Structural check for ciphertext records stored on protected rows. */
+function assertEncryptedRecord(rec) {
+  const ok =
+    rec &&
+    typeof rec === 'object' &&
+    rec.v === 1 &&
+    rec.alg === 'A256GCM' &&
+    typeof rec.iv === 'string' &&
+    typeof rec.ct === 'string';
+  if (!ok) throw new VaultError('INVALID_ENCRYPTED', 'That encrypted record is not valid.');
+  return rec;
+}
+
+function normalizePrivacyLevel(value) {
+  return PRIVACY_LEVELS.includes(value) ? value : 'normal';
+}
+
+/** Plaintext scrub values for protected records (Tasks 031/032). */
+export const TAB_SCRUB = Object.freeze({
+  title: '',
+  url: '',
+  urlKey: '',
+  hostname: '',
+  folderName: '',
+  note: '',
+  faviconUrl: '',
+  tags: [],
+  readingStatus: 'unread',
+  readLater: false,
+  favorite: false,
+  openedCount: null,
+  lastOpenedAt: null,
+});
+const FOLDER_SCRUB = Object.freeze({ name: '', color: null, emoji: null, icon: null });
+export const TAB_PROTECTED_FIELDS = Object.freeze(Object.keys(TAB_SCRUB));
+export const FOLDER_PROTECTED_FIELDS = Object.freeze(Object.keys(FOLDER_SCRUB));
+
+function publicFolder(folder, { includeEncrypted = false } = {}) {
   return {
     id: folder.id,
     key: folder.key,
@@ -2492,10 +2973,13 @@ function publicFolder(folder) {
     updatedAt: folder.updatedAt,
     count: folder.count ?? 0,
     lastSavedAt: folder.lastSavedAt ?? null,
+    privacy: entryPrivacy(folder),
+    // Ciphertext only leaves storage for the authenticated ghost surface.
+    ...(includeEncrypted && folder.encrypted ? { encrypted: folder.encrypted } : {}),
   };
 }
 
-function publicEntry(entry) {
+function publicEntry(entry, { includeEncrypted = false } = {}) {
   return {
     id: entry.id,
     title: entry.title,
@@ -2518,6 +3002,8 @@ function publicEntry(entry) {
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     deletedAt: entry.deletedAt ?? null,
+    privacy: entryPrivacy(entry),
+    ...(includeEncrypted && entry.encrypted ? { encrypted: entry.encrypted } : {}),
   };
 }
 

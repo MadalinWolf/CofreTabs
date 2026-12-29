@@ -200,10 +200,10 @@ test('language preference validates and persists; shortcuts validate and reject 
   assert.ok(saved.shortcuts.palette, 'defaults apply when nothing is stored');
   assert.equal(saved.conflicts.length, 0);
 
-  await vault.setShortcuts({ palette: 'ctrl+shift+j', search: 'ctrl+shift+u' });
+  await vault.setShortcuts({ palette: 'alt+shift+a', search: 'alt+shift+s' });
   const updated = await vault.getShortcuts();
-  assert.equal(updated.shortcuts.palette, 'ctrl+shift+j');
-  assert.equal(updated.shortcuts.search, 'ctrl+shift+u');
+  assert.equal(updated.shortcuts.palette, 'alt+shift+a');
+  assert.equal(updated.shortcuts.search, 'alt+shift+s');
 
   await assert.rejects(
     () => vault.setShortcuts({ palette: 'ctrl+shift+m', multiSave: 'ctrl+shift+m' }),
@@ -297,7 +297,7 @@ test('a version-1 database upgrades to schema3 with workspaces and sessions', as
   await vault.close();
 });
 
-test('backup schema v3 round-trips workspaces, sessions and preferences', async () => {
+test('backup schema v4 round-trips workspaces, sessions and preferences', async () => {
   const { vault } = await freshVault();
   const ws = await vault.createWorkspace({ name: 'Backup WS', description: 'desc', color: '#123456' });
   const folder = await vault.createFolder('Member');
@@ -310,16 +310,16 @@ test('backup schema v3 round-trips workspaces, sessions and preferences', async 
     entries: [{ url: 'https://bk.example.com/x', title: 'X', pinned: true }],
   });
   await vault.setLanguage('es');
-  await vault.setShortcuts({ palette: 'ctrl+shift+j' });
+  await vault.setShortcuts({ palette: 'alt+shift+a' });
   await vault.recordActivity('sessionsSaved');
 
   const backup = await vault.exportBackup('1.4.0');
   assert.equal(backup.schemaVersion, BACKUP_SCHEMA_VERSION);
-  assert.equal(backup.schemaVersion, 3);
+  assert.equal(backup.schemaVersion, BACKUP_SCHEMA_VERSION);
   assert.equal(backup.workspaces.length, 1);
   assert.equal(backup.sessions.length, 1);
   assert.equal(backup.language, 'es');
-  assert.equal(backup.shortcuts.palette, 'ctrl+shift+j');
+  assert.equal(backup.shortcuts.palette, 'alt+shift+a');
   assert.equal(backup.activity.sessionsSaved, 1);
 
   // Full restore into a clean vault preserves everything.
@@ -339,7 +339,7 @@ test('backup schema v3 round-trips workspaces, sessions and preferences', async 
   assert.equal(restoredSession.workspaceId, restoredWs.id, 'session linked to restored workspace');
   assert.equal(restoredSession.entries[0].pinned, true);
   assert.equal(await clean.getLanguage(), 'es');
-  assert.equal((await clean.getShortcuts()).shortcuts.palette, 'ctrl+shift+j');
+  assert.equal((await clean.getShortcuts()).shortcuts.palette, 'alt+shift+a');
   assert.equal((await clean.getActivity()).sessionsSaved, 1);
   await clean.close();
 
@@ -398,7 +398,7 @@ test('invalid workspaces and sessions are skipped, valid rows still import', () 
 
 test('buildBackup still accepts minimal input (v1-style call sites)', () => {
   const backup = buildBackup({ folders: [], tabs: [] });
-  assert.equal(backup.schemaVersion, 3);
+  assert.equal(backup.schemaVersion, BACKUP_SCHEMA_VERSION);
   assert.deepEqual(backup.workspaces, []);
   assert.deepEqual(backup.sessions, []);
   assert.equal(backup.language, 'auto');
