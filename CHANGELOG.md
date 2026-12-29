@@ -4,6 +4,46 @@ All notable changes to CofreTabs are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+UI polish and acceptance fixes after the owner's first manual pass on
+v2.0.0 (FIX 001–003).
+
+### Changed
+
+- **Keyboard shortcuts moved into a dedicated modal (FIX 001):** the
+  sidebar now shows a single compact `⌨ KEYBOARD SHORTCUTS` button; the
+  full configuration (all actions, combos, scopes, capture, conflict
+  badges, reset, browser-settings link) lives in a responsive, internally
+  scrollable dialog with no truncated action names. Escape closes it
+  unless a capture is active; shortcuts stay inert while any dialog is
+  open; the palette command opens the same modal. Editing, validation,
+  conflict detection, reserved-key protection, defaults and saved
+  assignments are unchanged.
+- **Dynamic accent foreground contrast (FIX 002):** every element whose
+  background is the user's accent now renders with the WCAG-measured ink
+  token (`--btn-primary-text` from `deriveAccentVars` → `inkOn()` —
+  relative-luminance comparison of black vs white, highest ratio wins,
+  guaranteed ≥4.58:1 for any solid color): shortcut keycaps, primary
+  buttons, filter chips, file buttons, folder icon toggles, row monograms
+  and the keycap focus ring. Translucent default fills keep their
+  historical colors; semantic warning/error/success colors are untouched.
+
+### Fixed
+
+- Keycaps and primary buttons on custom accents (e.g. Obsidian +
+  `#FF004C`) were accent-on-accent and unreadable; now measured
+  ≥4.5:1 against the actual composited background (browser-verified:
+  `#FF004C` 5.36:1, `#FFFFFF` 21:1, `#000000` 5.32:1).
+
+### Tests
+
+- `tests/appearance.test.mjs`: ink selection for the required palette,
+  mathematical AA bound across a 2,979-color sweep, deriveAccentVars ink
+  emission. `tests/keyboard-modal.test.mjs`: sidebar/modal structure,
+  all action labels localized, modal CSS guarantees, launcher wiring.
+  Full suite: **265/265**.
+
 ## [2.0.0] - 29 December 2026
 
 The **Private Vault + Advanced Privacy Update (Tasks 028–054)**, published

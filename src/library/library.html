@@ -85,13 +85,10 @@
         <section class="side-section" id="keyboard-section" aria-labelledby="side-keyboard-title">
           <div class="side-head">
             <h2 id="side-keyboard-title" data-i18n="kb_section">KEYBOARD</h2>
-            <button class="side-new-folder" type="button" id="kb-reset" title="Reset shortcuts" aria-label="Reset all keyboard shortcuts" data-i18n-attr="title:kb_reset;aria-label:kb_reset">
-              <span aria-hidden="true">&#8635;</span>
-            </button>
           </div>
-          <div class="kb-list" id="kb-list" role="list"></div>
-          <p class="accent-status" id="kb-hint" data-i18n="kb_hint">Shortcuts work inside CofreTabs and never fire while you are typing.</p>
-          <button class="side-link kb-link" type="button" id="kb-browser" data-i18n="kb_browser_link">BROWSER SHORTCUT SETTINGS</button>
+          <button class="btn btn-ghost btn-block kb-launch" type="button" id="btn-keyboard" data-i18n="kb_open">
+            <span aria-hidden="true" class="kb-launch-icon">&#9000;</span> KEYBOARD SHORTCUTS
+          </button>
         </section>
 
         <section class="side-section" id="workspace-section" aria-labelledby="side-workspace-title">
@@ -1160,6 +1157,24 @@
         <div class="dialog-actions">
           <button class="btn btn-ghost" type="button" data-close-dialog data-i18n="cancel">CANCEL</button>
           <button class="btn btn-primary" type="button" id="bm-import-submit" data-i18n="bm_import" disabled>IMPORT</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Keyboard shortcuts modal (FIX 001) -->
+    <dialog class="dialog dialog-keyboard" id="dialog-keyboard" aria-labelledby="keyboard-title">
+      <div class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="keyboard-title" data-i18n="kb_title">KEYBOARD SHORTCUTS</h2>
+          <button class="dialog-close" type="button" data-close-dialog aria-label="Close" data-i18n-attr="aria-label:close">×</button>
+        </div>
+        <p class="dialog-hint" id="kb-hint" data-i18n="kb_hint">Shortcuts work inside CofreTabs and never fire while you are typing. Click a combination to change it — Esc cancels while capturing.</p>
+        <div class="kb-list" id="kb-list" role="list"></div>
+        <p class="accent-status" id="kb-conflict-note" hidden data-i18n="kb_conflict_note">Two actions share a combination — click one to reassign it.</p>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" type="button" id="kb-reset" data-i18n-attr="title:kb_reset;aria-label:kb_reset" title="Reset shortcuts" aria-label="Reset all keyboard shortcuts">&#8635; <span data-i18n="kb_reset_short">RESET</span></button>
+          <button class="btn btn-ghost" type="button" id="kb-browser" data-i18n="kb_browser_link">BROWSER SHORTCUT SETTINGS</button>
+          <button class="btn btn-primary" type="button" data-close-dialog data-i18n="close">CLOSE</button>
         </div>
       </div>
     </dialog>

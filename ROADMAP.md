@@ -580,6 +580,35 @@ at report time.** Owner subsequently approved publication ("push, commit
 and release it on my github and publish it on my website too") — executed
 under that explicit instruction; see the final delivery report.
 
+### Post-release UI polish (FIX 001–003, local-only)
+
+- **FIX 001:** keyboard shortcuts configuration moved from the sidebar
+  into a dedicated responsive modal (`dialog-keyboard`); compact
+  `⌨ KEYBOARD SHORTCUTS` launcher in the sidebar; shortcuts inert while
+  any dialog is open (capture still owns Esc); palette command opens the
+  modal. Editing/validation/conflicts/reset/defaults untouched.
+- **FIX 002:** dynamic accent foreground — accent-background elements
+  (keycaps, primary buttons, filter chips, file buttons, folder icon
+  toggles, monograms, keycap focus ring) now use the WCAG-measured ink
+  token from the existing `deriveAccentVars`/`inkOn` infrastructure
+  (relative luminance, black vs white by highest contrast, ≥4.58:1
+  guaranteed for any solid color, composited evaluation for translucent
+  fills). Browser-verified: Obsidian `#FF004C` 5.36:1, `#FFFFFF` 21:1,
+  `#000000` 5.32:1.
+- **FIX 003:** 7 screenshots + `verification.json` under
+  `docs/screenshots/final-polish/ui-fixes/` (sidebar, modal, three
+  accents, Spanish, narrow window); new tests in
+  `tests/appearance.test.mjs` (ink selection, 2,979-color AA sweep,
+  deriveAccentVars emission) and `tests/keyboard-modal.test.mjs`
+  (structure, localization, CSS guarantees, wiring). Full suite:
+  **265/265**.
+- Owner preliminary testing recorded in
+  `docs/FINAL-ACCEPTANCE-CHECKLIST.md` (library import, folder
+  create/delete, URL saving, shortcuts, themes, custom accents, existing
+  library — reported working; checklist §§7–12 still unpassed).
+- Version unchanged: **2.0.0**. Nothing committed, pushed, tagged,
+  published or deployed for this polish pass.
+
 ## Future tasks
 
 No future roadmap features are marked complete. Encryption, passkeys, Ghost

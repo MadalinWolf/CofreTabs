@@ -15,8 +15,25 @@ pending**. Every box starts unchecked.
 - ⚠️ **Destructive tests (§4–§9): use disposable demo data or a
   disposable browser profile. Never deliberately corrupt your real vault.**
   Export a backup first.
-- Automated results (258 tests, build, package, 21-shot browser harness)
-  are in the batch report — this checklist is your personal pass on top.
+- Automated results (265 tests, build, package, browser harnesses) are in
+  the batch reports — this checklist is your personal pass on top.
+
+> ### Preliminary owner testing — recorded 29 December 2026
+>
+> The owner installed the v2.0.0 development build and personally tested:
+> **importing an existing library, creating folders, deleting folders,
+> saving website URLs, keyboard shortcuts, theme changes, custom accent
+> color changes and the existing library functionality — all reported
+> working correctly**, except the UI issues below which were fixed in the
+> FIX 001–003 polish pass:
+>
+> - Keyboard shortcuts configuration moved from the crowded sidebar into a
+>   dedicated modal (FIX 001).
+> - Custom-accent keycap/button contrast (e.g. Obsidian + `#FF004C`)
+>   now WCAG-AA measured (FIX 002).
+>
+> This is **preliminary** testing of the listed features only — the
+> checklist below (especially §§7–12 Private Vault) remains unpassed.
 
 ---
 
@@ -202,6 +219,28 @@ pending**. Every box starts unchecked.
       devices/profiles or forensics, and is **not independently audited**.
 - [ ] I have read `docs/RECOVERY.md` and understand that losing both the
       password and recovery key means unrecoverable data.
+
+## 17A. UI polish fixes — keyboard modal & accent contrast (FIX 001–003)
+
+- [ ] The sidebar shows only a compact **⌨ KEYBOARD SHORTCUTS** button —
+      no expanded shortcut list, no truncated names in the sidebar.
+- [ ] The modal lists every action (palette, search, folder, multi-save,
+      session, undo, workspace, Ghost prompt, Emergency Lock, Open
+      CofreTabs) with full name, combo, in-app/browser scope and conflict
+      badges.
+- [ ] Editing a shortcut, reserved-key refusal, conflict detection and
+      **RESET** all still work (your saved assignments survive until you
+      change them).
+- [ ] Escape closes the modal unless you are mid-capture (Esc then
+      cancels the capture); focus is managed; the modal fits narrow
+      windows with internal scrolling.
+- [ ] Modal reads correctly in English and Spanish.
+- [ ] **Contrast spot-check:** set Obsidian + accent `#FF004C` → shortcut
+      keycaps and primary buttons show readable dark-on-pink text (measured
+      5.36:1). Try `#FFFFFF` (black text, 21:1) and `#000000`
+      (readable fill, 5.32:1), plus a very light and a very dark color.
+- [ ] Switching themes/reseting accents restores the historical colors;
+      library ↔ panel appearance sync still works.
 
 ## 18. Final owner approval
 

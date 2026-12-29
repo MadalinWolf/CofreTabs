@@ -1,0 +1,143 @@
+{
+  "shots": [
+    "01-sidebar-keyboard-button.png",
+    "02-keyboard-modal.png",
+    "03-obsidian-ff004c.png",
+    "04-white-accent.png",
+    "05-black-accent.png",
+    "06-keyboard-modal-spanish.png",
+    "07-keyboard-modal-narrow.png"
+  ],
+  "sidebar": {
+    "hasButton": true,
+    "buttonText": "KEYBOARD SHORTCUTS",
+    "kbListInSidebar": false,
+    "kbBrowserInSidebar": false,
+    "sections": [
+      "PRIVATE VAULT",
+      "KEYBOARD",
+      "WORKSPACE",
+      "PINNED",
+      "FOLDERS",
+      "TAGS",
+      "SMART",
+      "LANGUAGE",
+      "VAULT DATA"
+    ]
+  },
+  "assignments": {
+    "customRendered": {
+      "rows": 10,
+      "customCombo": "alt+shift+a",
+      "labels": [
+        "Command palette",
+        "Focus search",
+        "Create folder",
+        "Save multiple tabs",
+        "Save session",
+        "Undo last action",
+        "Switch workspace",
+        "Ghost Mode prompt",
+        "Emergency Lock",
+        "Open CofreTabs"
+      ],
+      "truncated": 0,
+      "globalRow": true,
+      "ghostRow": true,
+      "emergencyRow": true
+    },
+    "afterReset": "ctrl+shift+k"
+  },
+  "contrasts": [
+    {
+      "label": "default-dark",
+      ".kb-combo": {
+        "ratio": 1,
+        "color": "rgb(57, 255, 114)",
+        "bg": "rgb(57,255,114)"
+      },
+      ".btn-primary": {
+        "ratio": 13.87,
+        "color": "rgb(57, 255, 114)",
+        "bg": "rgb(5,23,10)"
+      },
+      "#btn-keyboard": {
+        "ratio": 11.68,
+        "color": "rgb(169, 201, 177)",
+        "bg": "rgb(0,0,0)"
+      }
+    },
+    {
+      "label": "obsidian+#FF004C",
+      ".kb-combo": {
+        "ratio": 5.36,
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(255,0,76)"
+      },
+      ".btn-primary": {
+        "ratio": 5.36,
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(255,0,76)"
+      },
+      "#btn-keyboard": {
+        "ratio": 13.62,
+        "color": "rgb(208, 208, 208)",
+        "bg": "rgb(0,0,0)"
+      }
+    },
+    {
+      "label": "obsidian+#FFFFFF",
+      ".kb-combo": {
+        "ratio": 21,
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(255,255,255)"
+      },
+      ".btn-primary": {
+        "ratio": 21,
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(255,255,255)"
+      },
+      "#btn-keyboard": {
+        "ratio": 13.62,
+        "color": "rgb(208, 208, 208)",
+        "bg": "rgb(0,0,0)"
+      }
+    },
+    {
+      "label": "obsidian+#000000",
+      ".kb-combo": {
+        "ratio": 5.32,
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(128,128,128)"
+      },
+      ".btn-primary": {
+        "ratio": 5.32,
+        "color": "rgb(0, 0, 0)",
+        "bg": "rgb(128,128,128)"
+      },
+      "#btn-keyboard": {
+        "ratio": 13.62,
+        "color": "rgb(208, 208, 208)",
+        "bg": "rgb(0,0,0)"
+      }
+    }
+  ],
+  "responsive": {
+    "innerWidth": 768,
+    "noHorizontalOverflow": true,
+    "dialogFits": true,
+    "dialogWidth": 680
+  },
+  "consoleErrors": [],
+  "spanish": {
+    "lang": "es",
+    "title": "ATAJOS DE TECLADO",
+    "firstLabel": "Paleta de comandos",
+    "reset": "↻ RESTABLECER",
+    "browser": "AJUSTES DE ATAJOS DEL NAVEGADOR"
+  },
+  "panelMirror": {
+    "accents": "{\"obsidian\":\"#000000\"}",
+    "theme": "obsidian"
+  }
+}

@@ -216,13 +216,15 @@
 }
 
 :root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .btn-primary {
-  color: var(--btn-primary-text);
+  /* Falls back to the theme text for default accents (historical look) and
+     switches to the derived ink automatically for custom accents (FIX 002). */
+  color: var(--btn-primary-text, var(--text));
   border-color: var(--btn-primary-bg);
   text-shadow: none;
 }
 
 :root:is([data-theme='blush'], [data-theme='obsidian'], [data-theme='porcelain'], [data-theme='lavender'], [data-theme='midnight']) .btn-primary:hover:not(:disabled) {
-  color: var(--btn-primary-text);
+  color: var(--btn-primary-text, var(--text));
   border-color: var(--btn-primary-hover-bg);
 }
 

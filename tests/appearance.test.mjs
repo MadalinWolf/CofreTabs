@@ -1,29 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  ACCENT_PRESETS,
-  ACCENT_VAR_KEYS,
-  DENSITIES,
-  VIEW_MODES,
-  THEME_BG,
-  accentFor,
-  clearAccent,
-  contrast,
-  deriveAccentVars,
-  hasPref,
-  normalizeAccentMap,
-  normalizeHex,
-  planAppearanceSync,
-  readAccents,
-  readDensity,
-  readViewMode,
-  readableOn,
-  sanitizeAccentVars,
-  writeAccent,
-  writeDensity,
-  writeViewMode,
-} from '../src/lib/appearance.js';
+import { ACCENT_PRESETS, ACCENT_VAR_KEYS, DENSITIES, VIEW_MODES, THEME_BG, accentFor, clearAccent, contrast, deriveAccentVars, hasPref, normalizeAccentMap, normalizeHex, planAppearanceSync, readAccents, readDensity, readViewMode, readableOn, sanitizeAccentVars, writeAccent, writeDensity, writeViewMode, inkOn, appearanceVarsFor } from '../src/lib/appearance.js';
 import { FOLDER_COLOR_PRESETS, FOLDER_EMOJI_PRESETS, normalizeFolderColor, normalizeFolderEmoji } from '../src/lib/folders.js';
 
 /** Minimal localStorage stand-in so tests never touch real storage. */
@@ -195,4 +173,58 @@ test('startup reconciliation: local preferences win and stale mirrors are repair
   });
   assert.equal(cleared.push, true);
   assert.deepEqual(cleared.appearance.accents, {});
+});
+
+// ------------------------------------------------- FIX 002 contrast (ink)
+
+test('inkOn picks the WCAG-maximising foreground for accent fills', () => {
+  const cases = [
+    ['#ff004c', '#000000'], // bright pink/red → black
+    ['#ffffff', '#000000'], // white → black
+    ['#000000', '#ffffff'], // black → white
+    ['#00ff88', '#000000'], // bright green → black
+    ['#ffd700', '#000000'], // gold → black
+    ['#1261d8', '#ffffff'], // dark blue → white
+    ['#8863c7', '#000000'], // medium violet: measured black (4.65:1) beats white (4.51:1)
+    ['#123456', '#ffffff'], // very dark → white
+    ['#ffffcc', '#000000'], // very light → black
+  ];
+  for (const [accent, expected] of cases) {
+    assert.equal(inkOn(accent), expected, `${accent} → ${expected}`);
+    const chosen = inkOn(accent);
+    const ratio = contrast(accent, chosen);
+    assert.ok(ratio >= 4.5, `${accent} on ${chosen} must reach AA (got ${ratio.toFixed(2)}:1)`);
+    // And it must be the BETTER of the two candidates.
+    const other = chosen === '#000000' ? '#ffffff' : '#000000';
+    assert.ok(ratio >= contrast(accent, other), `${accent}: chosen beats the alternative`);
+  }
+});
+
+test('black/white ink always reaches AA on any solid color (mathematical bound)', () => {
+  // Sweep hues, saturations and lightnesses: max(contrast vs black,
+  // contrast vs white) is minimized at the black/white crossover (~4.58:1),
+  // so the pick can never fall below WCAG AA for normal text.
+  let min = Infinity;
+  for (let r = 0; r <= 255; r += 17) {
+    for (let g = 0; g <= 255; g += 17) {
+      for (let b = 0; b <= 255; b += 17) {
+        const hex = `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+        const best = Math.max(contrast(hex, '#000000'), contrast(hex, '#ffffff'));
+        if (best < min) min = best;
+      }
+    }
+  }
+  assert.ok(min >= 4.5, `worst-case ink contrast ${min.toFixed(2)}:1 must still be AA`);
+});
+
+test('deriveAccentVars emits the ink token for custom accents (library fix)', () => {
+  // The reported defect: Obsidian + #FF004C produced pink-on-pink keycaps.
+  const vars = deriveAccentVars('#ff004c', 'obsidian');
+  assert.ok(vars, 'custom accent derives vars');
+  assert.equal(vars['--btn-primary-text'], inkOn(vars['--btn-primary-bg']));
+  assert.ok(contrast(vars['--btn-primary-bg'], vars['--btn-primary-text']) >= 4.5, 'fill vs ink is AA');
+  // The accent fill itself remains readable against the theme background.
+  assert.ok(contrast(vars['--green'], '#101010') >= 4.5, 'accent text on obsidian bg is AA');
+  // Default (no custom accent) emits nothing — historical colors apply.
+  assert.equal(appearanceVarsFor('obsidian', null), null);
 });

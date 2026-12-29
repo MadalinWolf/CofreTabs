@@ -389,6 +389,9 @@ function cacheDom() {
     'dialog-palette',
     'palette-input',
     'palette-list',
+    'btn-keyboard',
+    'dialog-keyboard',
+    'kb-conflict-note',
     'vault-status-row',
     'vault-hint',
     'btn-security-dashboard',
@@ -1232,6 +1235,8 @@ function wireStaticEvents() {
 
   // Command palette + internal shortcuts (Tasks 023/024).
   if (dom.btnPalette) dom.btnPalette.addEventListener('click', openPalette);
+  // Keyboard shortcuts modal (FIX 001).
+  if (dom.btnKeyboard) dom.btnKeyboard.addEventListener('click', openKeyboardDialog);
   if (dom.paletteInput) {
     dom.paletteInput.addEventListener('input', () => {
       state.paletteIndex = 0;
@@ -6978,12 +6983,7 @@ async function runCommand(id) {
       dom.toggleView?.click();
       return;
     case 'open-keyboard':
-      if (dom.keyboardSection) {
-        dom.keyboardSection.scrollIntoView({ block: 'start' });
-        setTimeout(() => dom.keyboardSection.querySelector('select, button')?.focus(), 150);
-      } else {
-        showToast(t('palette_later'), { tone: 'error' });
-      }
+      openKeyboardDialog();
       return;
     case 'open-language':
       dom.languageSelect?.scrollIntoView({ block: 'center' });
@@ -7089,12 +7089,22 @@ function cycleWorkspace() {
   showToast(workspace ? t('workspace_active_hint', { n: localeNumber(workspace.tabCount ?? 0) }) : t('workspace_all'));
 }
 
+/** Opens the dedicated keyboard shortcuts modal (FIX 001). */
+function openKeyboardDialog() {
+  renderShortcutList();
+  dom.dialogKeyboard.showModal();
+  setTimeout(() => dom.dialogKeyboard.querySelector('.kb-combo, .dialog-close')?.focus(), 0);
+}
+
 function handleInternalShortcut(event) {
   if (state.kbCapturing) {
     // A capture session owns the keyboard until it resolves or cancels.
     void handleShortcutCapture(event);
     return;
   }
+  // While any modal dialog is open, ordinary shortcuts stay inert (Escape
+  // and dialog controls only) so background actions cannot fire behind it.
+  if (document.querySelector('dialog[open]')) return;
   if (event.defaultPrevented || !state.shortcuts) return;
   if (!event.ctrlKey && !event.altKey) return;
   if (isEditableTarget(event.target)) return; // never intercept typing
@@ -7118,10 +7128,11 @@ function renderShortcutList() {
     conflicted.add(conflict.b);
   }
   list.replaceChildren();
+  if (dom.kbConflictNote) dom.kbConflictNote.hidden = conflicted.size === 0;
 
   for (const action of SHORTCUT_ACTIONS) {
     const capturing = state.kbCapturing === action.id;
-    const combo = capturing ? t('kb_capture') : validated.shortcuts[action.id] || '—';
+    const combo = capturing ? t('kb_capture') : validated.shortcuts[action.id] || '-';
     const row = h('div', { class: 'kb-row', role: 'listitem' }, [
       h('span', { class: 'kb-label', text: t(action.labelKey) }),
       h('span', {

@@ -514,6 +514,10 @@ const en = {
   cmd_undo: 'Undo last action',
   // Keyboard shortcuts (Task 024)
   kb_section: 'KEYBOARD',
+  kb_open: 'KEYBOARD SHORTCUTS',
+  kb_title: 'KEYBOARD SHORTCUTS',
+  kb_reset_short: 'RESET',
+  kb_conflict_note: 'Two actions share a combination — click one to reassign it.',
   kb_hint: 'Shortcuts work inside CofreTabs and never fire while you are typing.',
   kb_reset: 'Reset all keyboard shortcuts',
   kb_reset_done: 'Shortcuts reset to their defaults.',
@@ -1970,6 +1974,10 @@ const es = {
   cmd_undo: 'Deshacer última acción',
   // Atajos de teclado (Tarea 024)
   kb_section: 'TECLADO',
+  kb_open: 'ATAJOS DE TECLADO',
+  kb_title: 'ATAJOS DE TECLADO',
+  kb_reset_short: 'RESTABLECER',
+  kb_conflict_note: 'Dos acciones comparten una combinación — pulsa una para reasignarla.',
   kb_hint: 'Los atajos funcionan dentro de CofreTabs y nunca se activan mientras escribes.',
   kb_reset: 'Restablecer todos los atajos de teclado',
   kb_reset_done: 'Atajos restablecidos a sus valores predeterminados.',
