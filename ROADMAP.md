@@ -606,8 +606,35 @@ under that explicit instruction; see the final delivery report.
   `docs/FINAL-ACCEPTANCE-CHECKLIST.md` (library import, folder
   create/delete, URL saving, shortcuts, themes, custom accents, existing
   library — reported working; checklist §§7–12 still unpassed).
-- Version unchanged: **2.0.0**. Nothing committed, pushed, tagged,
-  published or deployed for this polish pass.
+- Version unchanged: **2.0.0**. The owner later ordered the commit/push
+  of this pass, which landed as `9360e50` (no tag, release or store
+  submission).
+
+### Showcase media batch (local-only)
+
+- **31 showcase screenshots** in `docs/screenshots/showcase/` (+
+  `verification.json`, 0 console errors): every major feature in
+  different colors — seven themes, gold/magenta custom accents, search,
+  smart builder, tags/edit, folder customization, bulk + undo, palette,
+  statistics, sessions, multi-save, bookmark import, workspace scoping,
+  side panel, vault setup/protect/locked/ghost, security dashboard,
+  Spanish, compact density, 460 px responsive.
+- **40 s video trailer** `docs/media/cofretabs-trailer-v2-40s.mp4`
+  (40.000 s, 1440×900, H.264+AAC): the app actually being used — panel
+  SAVE & CLOSE, search, all seven themes, accents, folders, tags,
+  sessions, vault unlock, ghost, emergency lock, palette, statistics —
+  assembled from real CDP screencast frames of the built extension.
+  Soundtrack `docs/media/trailer-song.wav` is an original synthesized
+  loop (no samples → free of copyright). Details in
+  `docs/TRAILER-STORYBOARD.md`.
+- **i18n fix found during trailer verification:** the `en` dictionary
+  mapped `Unread`/`In progress`/`Completed` to Spanish (copy-paste from
+  `es`), painting Spanish labels into English static markup (edit
+  dialog's READING STATUS). English-source keys are identity again; `es`
+  untouched; full suite **265/265**.
+- Version unchanged: **2.0.0**. Nothing tagged, released, published or
+  deployed; promotional media stays local until the owner approves
+  publication.
 
 ## Future tasks
 

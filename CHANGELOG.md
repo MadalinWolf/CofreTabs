@@ -7,7 +7,29 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 UI polish and acceptance fixes after the owner's first manual pass on
-v2.0.0 (FIX 001–003).
+v2.0.0 (FIX 001–003), plus the showcase/trailer media batch.
+
+### Added
+
+- **Showcase screenshot set (docs only):** 31 fresh shots in
+  `docs/screenshots/showcase/` covering the full feature surface in
+  different colors — seven themes, custom accents (gold/magenta), search +
+  filter chips, smart-folder builder, edit dialog with tags, folder
+  customization, bulk selection + undo toast, command palette,
+  statistics, sessions + restore, multi-save, bookmark import preview,
+  workspace scoping, side-panel save/drill-down, vault setup, protect
+  dialog, locked placeholder, ghost view (dark + porcelain), security
+  dashboard, Spanish UI, compact density and a 460 px responsive view —
+  captured from the built extension with **0 console errors**
+  (`verification.json` alongside the shots).
+- **Video trailer (docs only):** `docs/media/cofretabs-trailer-v2-40s.mp4`
+  — 40.000 s, 1440×900, H.264 + AAC, showing the app actually being used
+  (panel SAVE & CLOSE, search, all seven themes, accents, folders, tags,
+  sessions, vault unlock, ghost, emergency lock, palette, statistics).
+  Soundtrack `docs/media/trailer-song.wav` is an original, fully
+  synthesized loop (no samples — free of copyright). See
+  `docs/TRAILER-STORYBOARD.md`. Not published — local until the owner
+  approves.
 
 ### Changed
 
@@ -35,6 +57,13 @@ v2.0.0 (FIX 001–003).
   `#FF004C`) were accent-on-accent and unreadable; now measured
   ≥4.5:1 against the actual composited background (browser-verified:
   `#FF004C` 5.36:1, `#FFFFFF` 21:1, `#000000` 5.32:1).
+- **English UI no longer shows Spanish reading-status labels:** the `en`
+  dictionary mapped `Unread`/`In progress`/`Completed` to their Spanish
+  values (copy-paste from `es`, in both duplicate occurrences), so
+  `applyLanguage()` painted "No leído / En curso / Completado" into static
+  English markup — visible in the edit dialog's READING STATUS select.
+  The English-source keys are identity again; the `es` dictionary is
+  untouched and en/es parity tests still pass (265/265).
 
 ### Tests
 
